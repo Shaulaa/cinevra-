@@ -41,6 +41,7 @@ CinevraCloud.boot( () => {
   document.getElementById('heroPrev').addEventListener('click', () => moveHero(-1));
   document.getElementById('heroNext').addEventListener('click', () => moveHero(1));
   bindHeroAutoplayPause();
+  bindHeroSwipe();
 
   // render ulang row "Continue Your Watchlist" tiap kali ada perubahan
   // watchlist di halaman ini (klik wishlist di hero atau di row manapun)
@@ -229,6 +230,35 @@ function bindHeroAutoplayPause() {
     if (document.hidden) clearInterval(heroAutoTimer);
     else startHeroAutoplay();
   });
+}
+
+/**
+ * Geser hero pakai jari di layar sentuh. Di HP panah hero disembunyiin,
+ * jadi tanpa ini satu-satunya cara ganti slide cuma lewat dot kecil.
+ * Gerakan yang lebih condong ke atas bawah dianggap scroll halaman.
+ */
+function bindHeroSwipe() {
+  const heroSection = document.getElementById('hero');
+  const MIN_DISTANCE = 50;
+  let start = null;
+
+  heroSection.addEventListener('touchstart', (event) => {
+    // lebih dari satu jari itu pinch zoom, bukan swipe
+    if (event.touches.length !== 1) { start = null; return; }
+    start = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+  }, { passive: true });
+
+  heroSection.addEventListener('touchend', (event) => {
+    if (!start || heroMovies.length < 2) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    start = null;
+    if (Math.abs(dx) < MIN_DISTANCE || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    moveHero(dx < 0 ? 1 : -1);
+  }, { passive: true });
+
+  heroSection.addEventListener('touchcancel', () => { start = null; }, { passive: true });
 }
 
 function showHeroError() {

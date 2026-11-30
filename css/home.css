@@ -25,6 +25,9 @@
   display: flex;
   align-items: flex-end;
   overflow: hidden;
+  /* geser kiri kanan dipakai buat ganti slide (lihat bindHeroSwipe),
+     scroll atas bawah dan pinch zoom tetap ditangani browser */
+  touch-action: pan-y pinch-zoom;
 }
 
 .hero__backdrop {
