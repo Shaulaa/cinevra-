@@ -1645,6 +1645,49 @@ function applyPosterSrcset(img, posterPath) {
   img.srcset = `${getImageUrl(posterPath, 'posterTiny')} 185w, ${getImageUrl(posterPath, 'posterSmall')} 342w`;
 }
 
+/**
+ * Poster di .card-row yang di luar layar ditahan dulu. loading="lazy" doang
+ * gak cukup, browser tetap ikut download poster di samping kanan yang belum
+ * digeser. Kartunya tetap lengkap di DOM (judul, link, fokus keyboard aman),
+ * cuma gambarnya yang nyusul begitu row digeser atau kena fokus.
+ * Panggil setelah semua kartu row selesai di-append.
+ */
+const deferredRowListeners = new WeakMap();
+
+function deferRowPosters(row) {
+  deferredRowListeners.get(row)?.abort();
+  const cards = [...row.querySelectorAll('.movie-card')];
+  const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+  const step = cards[0] ? cards[0].offsetWidth + gap : 0;
+  // row yang lagi disembunyiin lebarnya nol, serahin ke lazy loading biasa
+  if (!step) return;
+
+  const keep = Math.ceil(row.clientWidth / step) + 1;
+  const later = cards.slice(keep).map((card) => card.querySelector('img')).filter(Boolean);
+  if (later.length === 0) return;
+
+  later.forEach((img) => {
+    img.dataset.deferSrc = img.getAttribute('src') || '';
+    img.dataset.deferSrcset = img.getAttribute('srcset') || '';
+    img.removeAttribute('srcset');
+    img.removeAttribute('src');
+  });
+
+  const controller = new AbortController();
+  deferredRowListeners.set(row, controller);
+  const restore = () => {
+    controller.abort();
+    later.forEach((img) => {
+      if (img.dataset.deferSrcset) img.srcset = img.dataset.deferSrcset;
+      if (img.dataset.deferSrc) img.src = img.dataset.deferSrc;
+      delete img.dataset.deferSrc;
+      delete img.dataset.deferSrcset;
+    });
+  };
+  row.addEventListener('scroll', restore, { passive: true, signal: controller.signal });
+  row.addEventListener('focusin', restore, { signal: controller.signal });
+}
+
 function attachImageFallback(img) {
   img.addEventListener(
     'error',

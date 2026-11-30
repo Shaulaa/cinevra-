@@ -318,6 +318,7 @@ function renderMovieRow(container, movies, showReleaseDate = false) {
     });
     container.appendChild(card);
   });
+  deferRowPosters(container);
 }
 
 /* =========================================================
@@ -395,6 +396,7 @@ function renderTVRow(container, shows) {
     });
     container.appendChild(card);
   });
+  deferRowPosters(container);
 }
 
 /* =========================================================
@@ -464,6 +466,7 @@ function loadContinueWatchlistRow() {
       })
     );
   });
+  deferRowPosters(row);
 }
 
 /* =========================================================
@@ -495,6 +498,7 @@ function loadRecentlyViewedRow() {
       })
     );
   });
+  deferRowPosters(row);
 }
 
 /**

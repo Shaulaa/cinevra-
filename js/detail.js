@@ -714,6 +714,7 @@ function renderCardRow(containerId, items, type, emptyMessage) {
     });
     row.appendChild(card);
   });
+  deferRowPosters(row);
 }
 
 /* =========================================================
