@@ -30,6 +30,7 @@ const IMAGE_SIZES = {
   posterTiny: 'w185',
   backdrop: 'w1280',
   backdropSmall: 'w780',
+  backdropThumb: 'w300',
   profile: 'w185',
   profileCard: 'w342',
   providerLogo: 'w92',

@@ -442,9 +442,13 @@ function renderGallery(images, item) {
 
   combined.forEach((image, index) => {
     const img = document.createElement('img');
+    // thumbnail cuma 240px, layar biasa cukup 300px, layar rapat tetap 780px
+    img.sizes = '240px';
+    img.srcset = `${getImageUrl(image.file_path, 'backdropThumb')} 300w, ${getImageUrl(image.file_path, 'backdropSmall')} 780w`;
     img.src = getImageUrl(image.file_path, 'backdropSmall');
     img.alt = `Gallery image ${index + 1}`;
     img.loading = 'lazy';
+    img.decoding = 'async';
     attachImageFallback(img);
     img.addEventListener('click', () => openLightbox(index));
     row.appendChild(img);
