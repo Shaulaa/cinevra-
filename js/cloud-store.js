@@ -124,11 +124,13 @@
           } finally { busy = false; emit(); }
         })();
       },
+      // balikin true kalau isi library beda dari sebelum di-refresh
       async refresh() {
-        if (!user || busy) return;
+        if (!user || busy) return false;
         const current = epoch;
+        const before = JSON.stringify(cache);
         busy = true; refreshing = true; emit();
-        try { await hydrate(current); }
+        try { await hydrate(current); return JSON.stringify(cache) !== before; }
         catch (error) { if (current === epoch) { phase = 'error'; emit(); } throw error; }
         finally { busy = false; refreshing = false; emit(); }
       },
@@ -180,7 +182,13 @@
     else start();
   };
   root.addEventListener('library:refresh', () => location.reload());
-  root.addEventListener('pageshow', event => { if (event.persisted && store.state().user) location.reload(); });
+  // Halaman dari tombol Back (bfcache) bisa nyimpen library lama. Dicek dulu,
+  // reload cuma kalau isinya beda, biar Back tetap instan kalau gak ada perubahan.
+  root.addEventListener('pageshow', async event => {
+    if (!event.persisted || !store.state().user) return;
+    try { if (await store.refresh()) location.reload(); }
+    catch { location.reload(); }
+  });
   if (client && !location.pathname.endsWith('/auth-callback.html')) ready.then(() => {
     client.auth.onAuthStateChange((event, session) => {
       if ((session?.user?.id || null) !== (store.state().user?.id || null)) {
@@ -198,16 +206,23 @@
     if ((store.state().busy || store.state().phase === 'loading') && e.target.closest('button, input, form')) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
   let refreshing = false;
+  // Cek ulang library pas tab aktif lagi, buat nangkep perubahan dari perangkat
+  // lain. Paling sering semenit sekali, dan halaman cuma dimuat ulang kalau
+  // isinya beneran beda, biar pindah tab gak bikin halaman reload terus.
+  const REFRESH_INTERVAL = 60 * 1000;
+  let lastSync = Date.now();
+  ready.then(() => { lastSync = Date.now(); });
   root.addEventListener('focus', async () => {
     if (!store.state().user || refreshing || store.state().busy || /account|auth-callback/.test(location.pathname)) return;
+    if (Date.now() - lastSync < REFRESH_INTERVAL) return;
     // Jangan membuang isian form yang sedang diedit saat tab kembali aktif.
     if (document.querySelector('form[data-dirty="true"], dialog[open]')) return;
     refreshing = true;
     try {
-      await store.refresh();
-      if (!document.querySelector('form[data-dirty="true"], dialog[open]')) root.dispatchEvent(new CustomEvent('library:refresh'));
+      const changed = await store.refresh();
+      if (changed && !document.querySelector('form[data-dirty="true"], dialog[open]')) root.dispatchEvent(new CustomEvent('library:refresh'));
     }
-    catch { mount(); } finally { refreshing = false; }
+    catch { mount(); } finally { refreshing = false; lastSync = Date.now(); }
   });
   // Koleksi tamu sengaja tidak dihapus setelah impor, jadi banner perlu tanda
   // "sudah ditangani" per akun. Tandanya sidik isi koleksi, kalau koleksi tamu
