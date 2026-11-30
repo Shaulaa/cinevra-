@@ -22,6 +22,16 @@ const reviewState = {
   totalPages: 1,
 };
 
+// detail utama diminta duluan tanpa nunggu sesi akun siap, loadDetail
+// nanti tinggal nebeng request ini atau cache-nya
+(() => {
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get('id');
+  if (!/^\d+$/.test(id || '')) return;
+  const request = params.get('type') === 'tv' ? fetchTVDetails(id) : fetchMovieDetails(id);
+  request.catch(() => {});
+})();
+
 CinevraCloud.boot( () => {
   const params = new URLSearchParams(window.location.search);
   const id = params.get('id');

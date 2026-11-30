@@ -10,8 +10,9 @@
 /* ---------- Google Fonts ----------
    Fraunces  -> font display/serif untuk judul (kesan cinematic/poster)
    Inter     -> font untuk teks & UI (mudah dibaca di layar gelap)
+   dimuat lewat <link> di <head> tiap halaman, bukan @import di sini,
+   biar browser bisa langsung download tanpa nunggu file CSS ini dulu
 ------------------------------------------------------------ */
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap');
 
 /* ---------- Design Tokens ----------
    Semua warna & ukuran utama dikumpulkan di sini sebagai CSS variable,

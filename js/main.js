@@ -1634,11 +1634,25 @@ function buildImageFallbackSrc() {
  * lagi), jadi gak ada broken-image icon yang keliatan ke user.
  * @param {HTMLImageElement} img
  */
+/**
+ * Poster kartu pakai dua ukuran, browser yang milih sesuai lebar kartu
+ * dan kerapatan layar. Layar biasa cukup 185px, layar HP dan retina
+ * tetap dapet 342px biar gak buram. Dipasang sebelum src biar browser
+ * gak sempat download ukuran yang salah.
+ */
+function applyPosterSrcset(img, posterPath) {
+  img.sizes = '(max-width: 640px) 32vw, 180px';
+  img.srcset = `${getImageUrl(posterPath, 'posterTiny')} 185w, ${getImageUrl(posterPath, 'posterSmall')} 342w`;
+}
+
 function attachImageFallback(img) {
   img.addEventListener(
     'error',
     () => {
       img.onerror = null; // cegah infinite loop kalau placeholder-nya sendiri somehow gagal
+      // srcset dibuang dulu, kalau enggak browser tetap pakai srcset dan src baru diabaikan
+      img.removeAttribute('srcset');
+      img.removeAttribute('sizes');
       img.src = IMAGE_FALLBACK_SRC;
       img.classList.add('img-fallback');
     },
@@ -1677,9 +1691,11 @@ function createMovieCard(item) {
 
   if (poster) {
     const img = document.createElement('img');
+    applyPosterSrcset(img, item.posterPath);
     img.src = poster;
     img.alt = ''; // dekoratif, nama link-nya udah kebaca dari aria-label di posterLink
     img.loading = 'lazy';
+    img.decoding = 'async';
     attachImageFallback(img);
     posterLink.appendChild(img);
   } else {

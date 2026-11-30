@@ -418,9 +418,11 @@ function renderWatchlistCard(item) {
 
   if (poster) {
     const img = document.createElement('img');
+    applyPosterSrcset(img, item.posterPath);
     img.src = poster;
     img.alt = ''; // dekoratif, nama link-nya udah kebaca dari aria-label di posterLink
     img.loading = 'lazy';
+    img.decoding = 'async';
     attachImageFallback(img);
     posterLink.appendChild(img);
   } else {

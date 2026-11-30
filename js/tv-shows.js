@@ -57,6 +57,9 @@ function syncTVQueryState() {
 }
 
 let syncTVStreaming = () => {};
+// backdrop banner diminta duluan tanpa nunggu sesi akun siap
+fetchTrendingTV('week').catch(() => {});
+
 CinevraCloud.boot( () => {
   const params = new URLSearchParams(window.location.search);
   tvState.watchRegion = params.has('country') ? params.get('country') : (params.has('search') || params.has('list') ? '' : 'ID');

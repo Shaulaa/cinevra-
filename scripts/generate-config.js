@@ -44,3 +44,7 @@ const fileContent = '// Generated public browser configuration.\nwindow.CINEVRA_
 
 fs.writeFileSync(outputPath, fileContent);
 console.log(`[generate-config] js/config.js berhasil dibuat di ${outputPath}`);
+
+// versi file css/js cuma ditempel pas build di Vercel, config.js harus
+// udah ditulis duluan karena hash-nya ikut dihitung
+if (process.env.VERCEL) require('./version-assets').versionAssets();

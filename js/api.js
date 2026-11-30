@@ -27,6 +27,7 @@ const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p';
 const IMAGE_SIZES = {
   poster: 'w500',
   posterSmall: 'w342',
+  posterTiny: 'w185',
   backdrop: 'w1280',
   backdropSmall: 'w780',
   profile: 'w185',
@@ -67,6 +68,22 @@ async function tmdbFetch(endpoint, params = {}, signal) {
   const cached = readCache(cacheKey);
   if (cached) return cached;
 
+  // request yang bisa di-cancel gak ikut dibagi, biar abort satu pemanggil
+  // gak ikut ngebatalin pemanggil lain
+  if (signal) return requestTmdb(url, cacheKey, signal);
+
+  // endpoint yang sama dipanggil barengan (misal hero dan row trending di home)
+  // cukup nembak sekali, pemanggil kedua nunggu promise yang lagi jalan
+  if (!tmdbInflight.has(cacheKey)) {
+    const request = requestTmdb(url, cacheKey).finally(() => tmdbInflight.delete(cacheKey));
+    tmdbInflight.set(cacheKey, request);
+  }
+  return tmdbInflight.get(cacheKey);
+}
+
+const tmdbInflight = new Map();
+
+async function requestTmdb(url, cacheKey, signal) {
   const response = await fetch(url.toString(), { signal });
 
   if (!response.ok) {
@@ -116,6 +133,11 @@ function writeCache(key, data) {
  */
 function getImageUrl(path, sizeKey = 'poster') {
   if (!path) return null;
+  // backdrop 1280px kegedean buat layar HP, yang 780px udah cukup tajam
+  // di balik gradasi gelap dan ukurannya kira-kira setengahnya
+  if (sizeKey === 'backdrop' && typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches) {
+    sizeKey = 'backdropSmall';
+  }
   const size = IMAGE_SIZES[sizeKey] || IMAGE_SIZES.poster;
   return `${TMDB_IMAGE_BASE}/${size}${path}`;
 }

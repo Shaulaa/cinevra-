@@ -66,6 +66,9 @@ function syncMovieQueryState() {
 }
 
 let syncMovieStreaming = () => {};
+// backdrop banner diminta duluan tanpa nunggu sesi akun siap
+fetchTrendingMovies('week').catch(() => {});
+
 CinevraCloud.boot( () => {
   const params = new URLSearchParams(window.location.search);
   movieState.watchRegion = params.has('country') ? params.get('country') : (params.has('search') || params.has('list') ? '' : 'ID');

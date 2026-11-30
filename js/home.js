@@ -12,20 +12,27 @@ let heroMovies = [];
 let heroIndex = 0;
 let heroAutoTimer = null;
 
+// data hero diminta duluan tanpa nunggu sesi akun siap, nanti pas boot
+// jalan pemanggil yang sama tinggal nebeng request ini atau cache-nya
+fetchTrendingMovies('week').catch(() => {});
+
 CinevraCloud.boot( () => {
   showPageProgress();
 
+  // cuma hero dan row pertama yang dimuat langsung, sisanya nunggu
+  // hampir kelihatan biar bandwidth gak direbut poster yang belum dilihat
   Promise.allSettled([
     loadHero(),
     loadTrendingRow(),
-    loadTrendingTVRow(),
-    loadPopularRow(),
-    loadPopularTVRow(),
-    loadTopRatedRow(),
-    loadNowPlayingRow(),
-    loadUpcomingRow(),
-    loadGenreChips(),
   ]).finally(hidePageProgress);
+
+  loadWhenNear('trendingTVRow', loadTrendingTVRow);
+  loadWhenNear('popularRow', loadPopularRow);
+  loadWhenNear('popularTVRow', loadPopularTVRow);
+  loadWhenNear('topRatedRow', loadTopRatedRow);
+  loadWhenNear('nowPlayingRow', loadNowPlayingRow);
+  loadWhenNear('upcomingRow', loadUpcomingRow);
+  loadWhenNear('genreChipRow', loadGenreChips);
 
   loadContinueWatchlistRow(); // dari localStorage, gak perlu ditunggu progress bar
   loadRecentlyViewedRow();
@@ -41,6 +48,29 @@ CinevraCloud.boot( () => {
     loadContinueWatchlistRow();
   });
 });
+
+/**
+ * Jalanin loader row begitu elemennya mendekati layar (sekitar satu layar
+ * sebelum kelihatan), biar pas di-scroll isinya udah siap. Browser yang gak
+ * punya IntersectionObserver langsung dimuat aja kayak dulu.
+ */
+function loadWhenNear(id, loader) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  // skeleton dipasang duluan biar row kosong gak setinggi nol, kalau nol
+  // semua row bakal kebaca "dekat layar" dan kemuat barengan lagi
+  if (el.classList.contains('card-row')) renderCardSkeletons(el, 7);
+  if (!('IntersectionObserver' in window)) {
+    loader();
+    return;
+  }
+  const observer = new IntersectionObserver((entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    observer.disconnect();
+    loader();
+  }, { rootMargin: '100% 0px' });
+  observer.observe(el);
+}
 
 /* =========================================================
    HERO CAROUSEL
@@ -84,6 +114,9 @@ function renderHero(index) {
   backdropWrap.innerHTML = ''; // kosongkan dulu
   if (backdropUrl) {
     const img = document.createElement('img');
+    // backdrop hero itu gambar terbesar di layar pertama, jadi didahulukan
+    img.fetchPriority = 'high';
+    img.decoding = 'async';
     img.src = backdropUrl;
     img.alt = ''; // dekoratif, judulnya sudah dibaca dari h1 hero
     attachImageFallback(img);
