@@ -209,6 +209,25 @@
     }
     catch { mount(); } finally { refreshing = false; }
   });
+  // Koleksi tamu sengaja tidak dihapus setelah impor, jadi banner perlu tanda
+  // "sudah ditangani" per akun. Tandanya sidik isi koleksi, kalau koleksi tamu
+  // berubah lagi banner muncul lagi.
+  const guestAckKey = () => `cinevra_guest_ack:${store.state().user?.id || ''}`;
+  function guestFingerprint(data) {
+    const text = JSON.stringify(data);
+    let hash = 5381;
+    for (let i = 0; i < text.length; i += 1) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0;
+    return `${text.length}:${hash.toString(36)}`;
+  }
+  function guestAcknowledged(data) {
+    try { return root.localStorage.getItem(guestAckKey()) === guestFingerprint(data); } catch { return false; }
+  }
+  function acknowledgeGuest() {
+    if (!store.state().user) return;
+    try { root.localStorage.setItem(guestAckKey(), guestFingerprint(store.guest())); } catch { /* Banner muncul lagi di kunjungan berikutnya. */ }
+    mount();
+  }
+  root.CinevraCloud.acknowledgeGuest = acknowledgeGuest;
   function mount() {
     const state = store.state();
     document.body.dataset.libraryState = state.phase;
@@ -252,9 +271,13 @@
     } else if (state.user && !/account|auth-callback/.test(location.pathname)) {
       try {
         const data = store.guest();
-        if (data.cinevra_watchlist.length || data.cinevra_lists.length || Object.values(data.cinevra_personal).some(record => record.rating || record.note || record.watchedOn || record.episodes?.length)) {
+        const hasGuest = data.cinevra_watchlist.length || data.cinevra_lists.length || Object.values(data.cinevra_personal).some(record => record.rating || record.note || record.watchedOn || record.episodes?.length);
+        if (hasGuest && !guestAcknowledged(data)) {
           const text = document.createElement('span'); text.textContent = 'Your guest collection is still on this browser.';
-          const link = document.createElement('a'); link.href = 'account.html#guestImport'; link.textContent = 'Review import'; banner.append(text, link);
+          const link = document.createElement('a'); link.href = 'account.html#guestImport'; link.textContent = 'Review import';
+          const dismiss = document.createElement('button'); dismiss.type = 'button'; dismiss.textContent = 'Dismiss';
+          dismiss.addEventListener('click', acknowledgeGuest);
+          banner.append(text, link, dismiss);
         }
       } catch { /* Halaman akun menampilkan alasan impor tidak tersedia. */ }
     }

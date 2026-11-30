@@ -110,7 +110,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (button.disabled) status.textContent = CinevraCloud.state().phase !== 'ready' ? 'Load your account library before importing.' : 'There is no guest collection to import.';
       button.addEventListener('click', async () => {
         button.disabled = true; status.textContent = 'Importing your collection...';
-        try { await CinevraCloud.importGuest(); status.textContent = 'Import completed. Existing account entries were kept. Your guest collection is still on this browser.'; }
+        try {
+          await CinevraCloud.importGuest();
+          // udah diimpor, banner pengingat di halaman lain gak perlu muncul lagi
+          CinevraCloud.acknowledgeGuest?.();
+          status.textContent = 'Import completed. Existing account entries were kept. Your guest collection is still on this browser.';
+        }
         catch (error) { status.textContent = error.message; button.disabled = false; }
       });
     } catch (error) { button.disabled = true; status.textContent = error.message; }
