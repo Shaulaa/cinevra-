@@ -15,6 +15,9 @@
 
 /* ---------- HERO SECTION ---------- */
 .hero {
+  /* jarak kiri kanan hero disamain sama .container, biar judul hero
+     lurus sama judul section di bawahnya di semua lebar layar */
+  --hero-inset: calc(max(0px, (100% - var(--content-width)) / 2) + 40px);
   position: relative;
   height: 78vh;
   min-height: 480px;
@@ -54,8 +57,11 @@
   position: relative;
   z-index: 1;
   width: 100%;
-  padding: 0 40px 56px;
-  max-width: 680px;
+  padding: 0 var(--hero-inset) 56px;
+}
+
+.hero__content > * {
+  max-width: 640px;
 }
 
 .hero__eyebrow {
@@ -120,6 +126,7 @@
   color: var(--text-secondary);
   line-height: 1.6;
   margin-bottom: 26px;
+  max-width: 60ch;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -154,31 +161,52 @@
   border-color: var(--accent-gold);
 }
 
-.hero__nav--prev { right: 92px; }
-.hero__nav--next { right: 40px; }
+.hero__nav--prev { right: calc(var(--hero-inset) + 52px); }
+.hero__nav--next { right: var(--hero-inset); }
 
+/* tombol dot dibikin 24px biar gampang dipencet di layar sentuh,
+   titik yang kelihatan digambar lewat ::before */
 .hero__dots {
   position: absolute;
-  bottom: 20px;
-  right: 40px;
+  bottom: 11px;
+  right: calc(var(--hero-inset) - 9px);
   z-index: 2;
   display: flex;
-  gap: 6px;
 }
 
 .hero__dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  transition: width var(--transition);
+}
+
+.hero__dot::before {
+  content: '';
   width: 6px;
   height: 6px;
-  border-radius: 50%;
-  border: none;
+  border-radius: 999px;
   background: rgba(255, 255, 255, 0.3);
   transition: background var(--transition), width var(--transition);
 }
 
+.hero__dot:hover::before {
+  background: rgba(255, 255, 255, 0.6);
+}
+
 .hero__dot.is-active {
-  background: var(--accent-gold);
+  width: 30px;
+}
+
+.hero__dot.is-active::before {
   width: 18px;
-  border-radius: 999px;
+  background: var(--accent-gold);
 }
 
 .hero--loading .hero__title,
@@ -193,15 +221,17 @@
   }
 
   .hero__content {
-    padding: 0 20px 40px;
+    padding-bottom: 40px;
   }
 
   .hero__nav {
     display: none;
   }
+}
 
-  .hero__dots {
-    right: 20px;
+@media (max-width: 640px) {
+  .hero {
+    --hero-inset: 24px;
   }
 }
 

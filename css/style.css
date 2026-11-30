@@ -29,7 +29,7 @@
   /* teks */
   --text-primary: #f2f1ee;
   --text-secondary: #a8a6a3;
-  --text-muted: #6f6d6c;
+  --text-muted: #898786; /* minimal 4.5:1 di atas bg sampai surface-hover */
 
   /* aksen: emas hangat (rating/CTA utama) + merah tirai bioskop (aksen sekunder) */
   --accent-gold: #e3b341;
@@ -49,6 +49,15 @@
   --radius-md: 14px;
   --radius-lg: 20px;
   --gap: 24px;
+
+  /* skala spacing kelipatan 4px (dipakai my-space.css dan shared.css) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
 
   /* lebar konten maksimum */
   --content-width: 1320px;
@@ -91,6 +100,14 @@ html {
      nganggep body jadi "scroll container" sendiri. */
   overflow-x: hidden;
   width: 100%;
+  /* scrollbar dan kontrol bawaan browser ikut tema gelap */
+  color-scheme: dark;
+  scrollbar-color: var(--border) var(--bg);
+}
+
+::selection {
+  background: var(--accent-gold);
+  color: var(--bg);
 }
 
 body {
@@ -100,6 +117,11 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   width: 100%;
+}
+
+/* atribut hidden harus selalu menang, walau class-nya punya display:flex/grid */
+[hidden] {
+  display: none !important;
 }
 
 img {
@@ -1096,6 +1118,24 @@ body[data-library-state="loading"] main[data-personal-library], body[data-librar
 }
 
 /* =========================================================
+   JUDUL HALAMAN (dipakai my-space.html dan shared.html)
+   ========================================================= */
+.page-title {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 2.5rem);
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0 0 var(--space-2) 0;
+  line-height: 1.2;
+}
+
+.page-subtitle {
+  font-size: 0.9375rem;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+/* =========================================================
    SECTION HEADER (judul + link "See all")
    ========================================================= */
 .section {
@@ -1106,6 +1146,7 @@ body[data-library-state="loading"] main[data-personal-library], body[data-librar
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  gap: var(--space-4);
   margin-bottom: 20px;
 }
 
@@ -1122,6 +1163,8 @@ body[data-library-state="loading"] main[data-personal-library], body[data-librar
   display: flex;
   align-items: center;
   gap: 4px;
+  flex-shrink: 0;
+  white-space: nowrap;
   transition: color var(--transition);
 }
 
@@ -1150,6 +1193,8 @@ body[data-library-state="loading"] main[data-personal-library], body[data-librar
      juga (aturan CSS), jadi apapun yang naik ke luar area ini bakal ke-clip */
   padding: 18px 4px 10px;
   scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
 }
 
 .card-row::-webkit-scrollbar {
@@ -1234,13 +1279,19 @@ img.img-fallback {
 
 .movie-card__no-poster {
   width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
+  /* judul mulai di bawah badge rating dan dipotong jumlah barisnya,
+     biar judul panjang gak meluber ke badge atau tombol di bawah.
+     sengaja tanpa height 100%, line-clamp cuma motong kalau tingginya auto,
+     latar abu-abunya udah dari poster-wrap */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  padding: 40px 12px 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
   text-align: center;
   font-size: 13px;
+  line-height: 1.4;
   font-weight: 600;
   color: var(--text-secondary);
   background: var(--surface);
@@ -1415,6 +1466,65 @@ img.img-fallback {
   margin-top: 2px;
   font-size: 12.5px;
   color: var(--text-muted);
+}
+
+/* di HP kartu 160px cuma muat 2, kegedean. dibikin 3 kolom kayak rapatnya
+   tampilan desktop, baris scroll sisain dikit kartu ke-4 biar keliatan bisa digeser */
+@media (max-width: 640px) {
+  .card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-3);
+  }
+
+  .card-row {
+    gap: var(--space-3);
+    padding-top: var(--space-3);
+  }
+
+  .card-row .movie-card {
+    flex: 0 0 calc((100% - 2 * var(--space-3)) / 3.25);
+    width: calc((100% - 2 * var(--space-3)) / 3.25);
+  }
+
+  .movie-card__title {
+    margin-top: var(--space-2);
+    font-size: 12.5px;
+  }
+
+  .movie-card__meta {
+    font-size: 11px;
+  }
+
+  .movie-card__rating {
+    top: 6px;
+    right: 6px;
+    padding: 2px 6px;
+    font-size: 11px;
+  }
+
+  .movie-card__rating svg {
+    width: 10px;
+    height: 10px;
+  }
+
+  .movie-card__watch-btn {
+    bottom: 6px;
+    right: 6px;
+    width: 32px;
+    height: 32px;
+  }
+
+  .movie-card__watch-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .movie-card__no-poster {
+    -webkit-line-clamp: 3;
+    padding: 28px 6px 0;
+    font-size: 11px;
+    line-height: 1.3;
+  }
 }
 
 /* =========================================================

@@ -8,6 +8,8 @@ let sharedHeader, sharedTitle, sharedMeta, sharedDescription;
 let sharedGrid, errorState;
 let importListBtn;
 let listData = null;
+// data lengkap (judul, poster, rating) hasil fetch TMDB, dipakai pas import
+const loadedItemData = new Map();
 
 /**
  * Init: parse URL dan load list
@@ -85,9 +87,7 @@ async function loadAndRenderItems() {
   if (!sharedGrid) return;
 
   // Show loading skeletons
-  sharedGrid.innerHTML = Array.from({ length: Math.min(listData.items.length, 12) }, () => 
-    createCardSkeleton()
-  ).map(s => s.outerHTML).join('');
+  renderCardSkeletons(sharedGrid, Math.min(listData.items.length, 12));
 
   // Fetch items dari TMDB dengan retry
   const itemsWithData = await fetchListItems(listData.items);
@@ -122,10 +122,17 @@ async function fetchListItems(items) {
           ? await fetchMovieDetails(item.id)
           : await fetchTVDetails(item.id);
         
-        results.push({
-          ...data,
-          type: item.type
-        });
+        // createMovieCard butuh bentuk data yang sudah dirapikan, bukan field mentah TMDB
+        const normalized = {
+          id: data.id,
+          type: item.type,
+          title: item.type === 'movie' ? data.title : data.name,
+          posterPath: data.poster_path,
+          rating: data.vote_average,
+          year: formatYear(item.type === 'movie' ? data.release_date : data.first_air_date),
+        };
+        loadedItemData.set(`${item.type}:${item.id}`, normalized);
+        results.push(normalized);
         success = true;
       } catch (error) {
         retries++;
@@ -136,11 +143,9 @@ async function fetchListItems(items) {
             id: item.id,
             type: item.type,
             title: item.type === 'movie' ? 'Movie' : 'TV Show',
-            name: item.type === 'tv' ? 'TV Show' : undefined,
-            poster_path: null,
-            vote_average: 0,
-            release_date: '',
-            first_air_date: ''
+            posterPath: null,
+            rating: 0,
+            year: '',
           });
         } else {
           // Wait before retry (exponential backoff)
@@ -172,13 +177,16 @@ function showError(message) {
 async function handleImport() {
   if (!listData) return;
 
-  const result = await importSharedList(listData);
+  // link share cuma bawa id dan tipe, jadi lengkapi pakai data yang sudah
+  // dimuat biar kartu list di My Space punya poster dan judul
+  const items = listData.items.map(item => loadedItemData.get(`${item.type}:${item.id}`) || item);
+  const result = await importSharedList({ ...listData, items });
   if (result.error) {
-    showToast(result.error); // error already in Bahasa Indonesia from main.js
+    showToast(result.error);
     return;
   }
 
-  showToast(`Daftar "${result.list.name}" berhasil disimpan!`);
+  showToast(`List "${result.list.name}" saved`);
   
   // Redirect ke my-space setelah 1.5 detik
   setTimeout(() => {
@@ -188,3 +196,7 @@ async function handleImport() {
 
 // Initialize saat page load
 CinevraCloud.boot(init);
+
+// link shared lain yang ditempel di tab yang sama cuma ganti hash,
+// browser gak reload sendiri, jadi muat ulang biar list-nya ikut ganti
+window.addEventListener('hashchange', () => window.location.reload());

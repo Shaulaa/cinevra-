@@ -117,9 +117,18 @@ function createListCard(list) {
     // ambil max 4 poster
     const posters = list.items.slice(0, 4);
     posters.forEach(item => {
+      const posterUrl = getImageUrl(item.posterPath, 'posterSmall');
+      if (!posterUrl) {
+        // item tanpa poster (misalnya hasil import list lama), isi slot kosong
+        // daripada bikin <img src="null"> yang request ke /null
+        const slot = document.createElement('div');
+        slot.className = 'list-card__poster-empty';
+        preview.appendChild(slot);
+        return;
+      }
       const img = document.createElement('img');
-      img.src = getImageUrl(item.posterPath, 'posterSmall');
-      img.alt = item.title;
+      img.src = posterUrl;
+      img.alt = item.title || '';
       attachImageFallback(img);
       preview.appendChild(img);
     });
@@ -234,7 +243,7 @@ async function renderListDetail(listId) {
   if (!listDetailGrid) return;
 
   // show loading
-  listDetailGrid.innerHTML = Array.from({ length: 8 }, () => createCardSkeleton()).map(s => s.outerHTML).join('');
+  renderCardSkeletons(listDetailGrid, Math.min(list.items.length, 8));
 
   // fetch movie data dari TMDB
   const itemsWithData = await Promise.all(
@@ -269,7 +278,7 @@ async function renderListDetail(listId) {
       e.preventDefault();
       e.stopPropagation();
       await removeFromCustomList(listId, item.id, item.type);
-      showToast('Dihapus dari daftar', { actionLabel: 'Undo', onAction: async () => { await addToCustomList(listId, item); } });
+      showToast('Removed from list', { actionLabel: 'Undo', onAction: async () => { await addToCustomList(listId, item); } });
     });
 
     const posterWrap = card.querySelector('.movie-card__poster');
@@ -307,7 +316,7 @@ function handleCreateList() {
     onSubmit: async (name) => {
       const result = await createCustomList(name);
       if (result.error) return result.error;
-      showToast(`Daftar "${result.list.name}" berhasil dibuat`);
+      showToast(`List "${result.list.name}" created`);
       return null; // success, close dialog
     }
   });
@@ -327,7 +336,7 @@ function handleEditList(listId) {
     onSubmit: async (name) => {
       const result = await renameCustomList(listId, name);
       if (result.error) return result.error;
-      showToast('Nama daftar berhasil diubah');
+      showToast('List renamed');
       return null;
     }
   });
@@ -343,7 +352,7 @@ async function handleDeleteList(listId) {
   if (!confirm(`Delete "${list.name}"? This cannot be undone.`)) return;
 
   const snapshot = await deleteCustomList(listId);
-  showToast(`Daftar "${list.name}" dihapus`, {
+  showToast(`List "${list.name}" deleted`, {
     actionLabel: 'Undo',
     onAction: async () => { await restoreCustomLists(snapshot); },
   });

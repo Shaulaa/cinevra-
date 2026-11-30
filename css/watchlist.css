@@ -98,6 +98,7 @@
 /* ---------- TABS (All / Movies / TV Shows) ---------- */
 .watchlist-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 20px 0 32px;
   border-bottom: 1px solid var(--border-soft);
@@ -114,6 +115,7 @@
   border: 1px solid var(--border);
   font-size: 13.5px;
   font-weight: 600;
+  white-space: nowrap;
   color: var(--text-secondary);
   transition: border-color var(--transition), color var(--transition), background var(--transition);
 }
@@ -311,6 +313,33 @@
 /* poster item yang sudah ditonton dibuat sedikit redup, biar gampang dibedain sekilas */
 .movie-card.is-watched .movie-card__poster-wrap img {
   opacity: 0.55;
+}
+
+/* kartu di HP jadi 3 kolom, tombol dan badge diciutin biar gak nutupin poster.
+   badge cuma sisain ikon centang, teks "Watched" gak muat bareng rating */
+@media (max-width: 640px) {
+  .movie-card__remove-btn,
+  .movie-card__watched-btn {
+    bottom: 6px;
+    width: 32px;
+    height: 32px;
+  }
+
+  .movie-card__remove-btn { right: 6px; }
+  .movie-card__watched-btn { left: 6px; }
+
+  .movie-card__remove-btn svg,
+  .movie-card__watched-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .movie-card__watched-badge {
+    top: 6px;
+    left: 6px;
+    padding: 4px;
+    font-size: 0;
+  }
 }
 
 /* animasi kecil saat sebuah card dihapus dari watchlist */

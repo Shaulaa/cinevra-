@@ -168,7 +168,10 @@ function loadImage(url) {
     image.crossOrigin = 'anonymous';
     image.onload = () => { clearTimeout(timer); resolve(image); };
     image.onerror = () => { clearTimeout(timer); reject(new Error('Poster unavailable')); };
-    image.src = url;
+    // poster yang sama biasanya sudah ada di cache dari <img> biasa (tanpa header
+    // CORS), dan browser bakal nolak salinan itu buat canvas. Query tambahan bikin
+    // browser ambil versi CORS yang terpisah.
+    image.src = /^https?:/.test(url) ? `${url}${url.includes('?') ? '&' : '?'}cors=1` : url;
   });
 }
 

@@ -153,7 +153,13 @@ function openShareModal(listId) {
   }
 
   if (!list) {
-    showToast('Daftar tidak ditemukan');
+    showToast('List not found');
+    return;
+  }
+
+  // shared.html menolak list kosong, jadi jangan bikin link yang pasti gagal
+  if (!list.items || list.items.length === 0) {
+    showToast('Add at least one title before sharing this list');
     return;
   }
 
@@ -197,7 +203,7 @@ function openShareModal(listId) {
     try {
       await navigator.clipboard.writeText(shareUrl);
       copyBtn.textContent = 'Copied';
-      showToast('Link berhasil disalin ke clipboard');
+      showToast('Link copied to clipboard');
       setTimeout(() => {
         copyBtn.textContent = 'Copy link';
       }, 2000);
@@ -206,7 +212,7 @@ function openShareModal(listId) {
       urlInput.select();
       document.execCommand('copy');
       copyBtn.textContent = 'Copied';
-      showToast('Link berhasil disalin ke clipboard');
+      showToast('Link copied to clipboard');
       setTimeout(() => {
         copyBtn.textContent = 'Copy link';
       }, 2000);
@@ -398,7 +404,7 @@ function shareToTwitter(list, url) {
     window.open(twitterUrl, '_blank', 'width=550,height=420');
   } catch (error) {
     console.error('Failed to open Twitter share:', error);
-    showToast('Tidak bisa membuka Twitter. Cek pengaturan popup blocker Anda.');
+    showToast('Could not open Twitter. Check your popup blocker settings.');
   }
 }
 
@@ -413,7 +419,7 @@ function shareToFacebook(url) {
     window.open(facebookUrl, '_blank', 'width=550,height=420');
   } catch (error) {
     console.error('Failed to open Facebook share:', error);
-    showToast('Tidak bisa membuka Facebook. Cek pengaturan popup blocker Anda.');
+    showToast('Could not open Facebook. Check your popup blocker settings.');
   }
 }
 
@@ -430,7 +436,7 @@ function shareToWhatsApp(list, url) {
     window.open(whatsappUrl, '_blank');
   } catch (error) {
     console.error('Failed to open WhatsApp share:', error);
-    showToast('Tidak bisa membuka WhatsApp. Cek pengaturan popup blocker Anda.');
+    showToast('Could not open WhatsApp. Check your popup blocker settings.');
   }
 }
 
@@ -441,7 +447,7 @@ function shareToWhatsApp(list, url) {
  */
 async function shareViaWebShareAPI(list, url) {
   if (!navigator.share) {
-    showToast('Fitur share tidak didukung di browser ini');
+    showToast('Sharing is not supported in this browser');
     return;
   }
 
@@ -455,7 +461,7 @@ async function shareViaWebShareAPI(list, url) {
     // AbortError terjadi ketika user cancel share dialog, ini normal
     if (error.name !== 'AbortError') {
       console.error('Share failed:', error);
-      showToast('Gagal membagikan. Silakan coba metode lain.');
+      showToast('Could not share. Try another option.');
     }
   }
 }

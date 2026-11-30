@@ -33,6 +33,7 @@ CinevraCloud.boot( () => {
 
   document.getElementById('heroPrev').addEventListener('click', () => moveHero(-1));
   document.getElementById('heroNext').addEventListener('click', () => moveHero(1));
+  bindHeroAutoplayPause();
 
   // render ulang row "Continue Your Watchlist" tiap kali ada perubahan
   // watchlist di halaman ini (klik wishlist di hero atau di row manapun)
@@ -84,7 +85,7 @@ function renderHero(index) {
   if (backdropUrl) {
     const img = document.createElement('img');
     img.src = backdropUrl;
-    img.alt = `Backdrop ${movie.title}`; // aman: properti .alt, bukan innerHTML
+    img.alt = ''; // dekoratif, judulnya sudah dibaca dari h1 hero
     attachImageFallback(img);
     backdropWrap.appendChild(img);
   }
@@ -96,7 +97,7 @@ function renderHero(index) {
   document.getElementById('heroMeta').innerHTML = `
     <span class="hero__rating">
       <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-      ${formatRating(movie.vote_average)}/10
+      ${movie.vote_average ? `${formatRating(movie.vote_average)}/10` : 'Not rated yet'}
     </span>
     <span class="dot"></span>
     <span>${formatYear(movie.release_date)}</span>
@@ -135,37 +136,66 @@ function updateHeroWatchlistBtn(btn, item) {
 
 function renderHeroDots() {
   const dotsWrap = document.getElementById('heroDots');
-  dotsWrap.innerHTML = heroMovies
-    .map((_, i) => `<button class="hero__dot" data-index="${i}" aria-label="Slide ${i + 1}"></button>`)
-    .join('');
+  dotsWrap.innerHTML = '';
 
-  dotsWrap.querySelectorAll('.hero__dot').forEach((dot) => {
+  heroMovies.forEach((movie, i) => {
+    const dot = document.createElement('button');
+    dot.type = 'button';
+    dot.className = 'hero__dot';
+    dot.setAttribute('aria-label', `Show ${movie.title}`); // aman: setAttribute, bukan innerHTML
     dot.addEventListener('click', () => {
-      renderHero(Number(dot.dataset.index));
-      restartHeroAutoplay();
+      renderHero(i);
+      startHeroAutoplay();
     });
+    dotsWrap.appendChild(dot);
   });
 }
 
 function updateHeroDots() {
   document.querySelectorAll('.hero__dot').forEach((dot, i) => {
-    dot.classList.toggle('is-active', i === heroIndex);
+    const isActive = i === heroIndex;
+    dot.classList.toggle('is-active', isActive);
+    if (isActive) dot.setAttribute('aria-current', 'true');
+    else dot.removeAttribute('aria-current');
   });
 }
 
 function moveHero(direction) {
   const nextIndex = (heroIndex + direction + heroMovies.length) % heroMovies.length;
   renderHero(nextIndex);
-  restartHeroAutoplay();
+  startHeroAutoplay();
 }
 
+// autoplay berhenti selama kursor/fokus keyboard ada di hero atau tab lagi
+// disembunyikan, biar orang sempat baca. Kalau user minta reduced motion,
+// carousel gak geser sendiri sama sekali.
+let heroPaused = false;
+const heroReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
 function startHeroAutoplay() {
+  clearInterval(heroAutoTimer);
+  if (heroPaused || heroReducedMotion.matches || document.hidden || heroMovies.length < 2) return;
   heroAutoTimer = setInterval(() => moveHero(1), 7000);
 }
 
-function restartHeroAutoplay() {
-  clearInterval(heroAutoTimer);
-  startHeroAutoplay();
+function setHeroPaused(paused) {
+  heroPaused = paused;
+  if (paused) clearInterval(heroAutoTimer);
+  else startHeroAutoplay();
+}
+
+function bindHeroAutoplayPause() {
+  const heroSection = document.getElementById('hero');
+  heroSection.addEventListener('mouseenter', () => setHeroPaused(true));
+  heroSection.addEventListener('mouseleave', () => setHeroPaused(heroSection.contains(document.activeElement)));
+  heroSection.addEventListener('focusin', () => setHeroPaused(true));
+  heroSection.addEventListener('focusout', (event) => {
+    if (!heroSection.contains(event.relatedTarget)) setHeroPaused(heroSection.matches(':hover'));
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearInterval(heroAutoTimer);
+    else startHeroAutoplay();
+  });
 }
 
 function showHeroError() {
