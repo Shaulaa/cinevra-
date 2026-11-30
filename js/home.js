@@ -220,11 +220,28 @@ function setHeroPaused(paused) {
 
 function bindHeroAutoplayPause() {
   const heroSection = document.getElementById('hero');
-  heroSection.addEventListener('mouseenter', () => setHeroPaused(true));
-  heroSection.addEventListener('mouseleave', () => setHeroPaused(heroSection.contains(document.activeElement)));
-  heroSection.addEventListener('focusin', () => setHeroPaused(true));
+  // cuma kursor mouse beneran dan fokus keyboard yang bikin pause. Tap di
+  // layar sentuh juga nembak mouseenter dan focus, tapi di HP gak pernah ada
+  // mouseleave, jadi dulu sekali tap dot autoplay-nya berhenti selamanya.
+  let heroHovered = false;
+  const keyboardFocusInside = () =>
+    heroSection.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
+
+  heroSection.addEventListener('pointerenter', (event) => {
+    if (event.pointerType !== 'mouse') return;
+    heroHovered = true;
+    setHeroPaused(true);
+  });
+  heroSection.addEventListener('pointerleave', (event) => {
+    if (event.pointerType !== 'mouse') return;
+    heroHovered = false;
+    setHeroPaused(keyboardFocusInside());
+  });
+  heroSection.addEventListener('focusin', (event) => {
+    if (event.target.matches(':focus-visible')) setHeroPaused(true);
+  });
   heroSection.addEventListener('focusout', (event) => {
-    if (!heroSection.contains(event.relatedTarget)) setHeroPaused(heroSection.matches(':hover'));
+    if (!heroSection.contains(event.relatedTarget)) setHeroPaused(heroHovered);
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) clearInterval(heroAutoTimer);
