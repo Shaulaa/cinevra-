@@ -1820,6 +1820,75 @@ img.img-fallback {
   gap: 10px;
 }
 
+/* tombol X di pojok kanan atas dialog. <dialog> modal sudah position:fixed,
+   jadi absolute di sini nempel ke kotak dialog. */
+.dialog__close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: rgba(19, 19, 23, 0.8);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color var(--transition), border-color var(--transition), background var(--transition);
+}
+
+.dialog__close:hover {
+  color: var(--text-primary);
+  border-color: var(--text-muted);
+  background: var(--surface-hover);
+}
+
+.dialog__close:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+/* judul dialog jangan ketabrak tombol X */
+.dialog--surprise .dialog__header {
+  padding-right: 40px;
+}
+
+/* label field + info kecil di kanan (misal "2 selected · Clear") */
+.dialog__field-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.dialog__count {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.dialog__link-btn {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent-gold-soft);
+  cursor: pointer;
+}
+
+.dialog__link-btn:hover {
+  text-decoration: underline;
+}
+
+.dialog__link-btn:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 .dialog .btn.is-loading {
   opacity: 0.7;
   cursor: progress;
@@ -1889,10 +1958,14 @@ img.img-fallback {
 }
 
 .chip span {
-  display: block;
-  padding: 7px 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 14px;
   border-radius: 999px;
   border: 1px solid var(--border);
+  background: var(--surface);
   font-size: 13px;
   font-weight: 500;
   color: var(--text-secondary);
@@ -1901,13 +1974,26 @@ img.img-fallback {
 
 .chip:hover span {
   color: var(--text-primary);
-  border-color: var(--accent-gold);
+  border-color: var(--text-muted);
 }
 
+/* terpilih: latar emas + tanda centang, jadi gak cuma beda warna */
 .chip input:checked + span {
+  padding-left: 10px;
   background: var(--accent-gold);
   border-color: var(--accent-gold);
   color: var(--bg);
+  font-weight: 600;
+}
+
+.chip input:checked + span::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 .chip input:focus-visible + span {
@@ -1915,22 +2001,55 @@ img.img-fallback {
   outline-offset: 2px;
 }
 
-/* genre yang gak ada padanannya di TV dibuat redup saat mode TV Shows */
-.chip input:disabled + span {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.chip:has(input:disabled):hover span {
-  color: var(--text-secondary);
-  border-color: var(--border);
-}
-
 /* hasil Surprise Me di dalam dialog */
+/* selector dobel supaya tetap menang dari padding .dialog__body versi mobile */
+.dialog__body.surprise-result {
+  padding-top: 0;
+}
+
+/* kartu hasil: backdrop judul redup di belakang, poster + info di depan */
+.surprise-card {
+  position: relative;
+  isolation: isolate;
+  margin: 0 -26px -8px; /* ruang bawah ekstra supaya bayangan poster gak kepotong */
+  padding: 26px 26px 28px;
+  overflow: hidden;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.surprise-card__backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+  opacity: 0.4;
+}
+
+.surprise-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(19, 19, 23, 0.35) 0%, rgba(19, 19, 23, 0.85) 55%, var(--bg-elevated) 100%);
+}
+
+.surprise-card__eyebrow {
+  margin-bottom: 16px;
+  padding-right: 44px; /* jangan ketabrak tombol X */
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-gold-soft);
+}
+
 .surprise-result__row {
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
-  gap: 18px;
+  grid-template-columns: 136px minmax(0, 1fr);
+  gap: 20px;
   align-items: start;
 }
 
@@ -1940,6 +2059,17 @@ img.img-fallback {
   border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--surface);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  transition: transform var(--transition);
+}
+
+.surprise-result__poster:hover {
+  transform: translateY(-2px);
+}
+
+.surprise-result__poster:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 3px;
 }
 
 .surprise-result__poster img {
@@ -1948,29 +2078,74 @@ img.img-fallback {
   object-fit: cover;
 }
 
-.surprise-result__kind {
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--accent-gold-soft);
-}
-
 .surprise-result__title {
-  margin-top: 6px;
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: 26px;
   font-weight: 600;
+  line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
-.surprise-result__overview {
+.surprise-result__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
   margin-top: 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.surprise-result__type {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(24, 24, 29, 0.8);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+.surprise-result__rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--accent-gold);
+}
+
+.surprise-result__genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.surprise-result__genres li {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* genre yang sama dengan pilihan user ditandai emas */
+.surprise-result__genres li.is-match {
+  background: rgba(227, 179, 65, 0.14);
+  color: var(--accent-gold-soft);
+}
+
+.surprise-result__overview {
+  margin-top: 12px;
   font-size: 13.5px;
-  line-height: 1.55;
+  line-height: 1.6;
   color: var(--text-secondary);
   display: -webkit-box;
-  -webkit-line-clamp: 6;
+  -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -2045,9 +2220,32 @@ img.img-fallback {
     grid-template-columns: 1fr;
   }
 
+  .surprise-card {
+    margin: 0 -20px -8px;
+    padding: 20px 20px 24px;
+  }
+
   .surprise-result__row {
-    grid-template-columns: 90px minmax(0, 1fr);
+    grid-template-columns: 100px minmax(0, 1fr);
     gap: 14px;
+  }
+
+  .surprise-result__title {
+    font-size: 21px;
+  }
+
+  .surprise-result__overview {
+    -webkit-line-clamp: 3;
+  }
+
+  /* tombol hasil ditumpuk penuh, "View details" paling atas */
+  .surprise-result__footer {
+    flex-direction: column-reverse;
+  }
+
+  .surprise-result__footer > .btn {
+    width: 100%;
+    justify-content: center;
   }
 }
 

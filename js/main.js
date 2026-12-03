@@ -374,6 +374,18 @@ function buildDialogHeader(titleText, subtitleText) {
   return header;
 }
 
+// tombol X di pojok kanan atas dialog
+function buildDialogCloseButton(dialog) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'dialog__close';
+  btn.setAttribute('aria-label', 'Close');
+  btn.innerHTML =
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+  btn.addEventListener('click', () => dialog.close());
+  return btn;
+}
+
 /* =========================================================
    SURPRISE ME
    Tombol di navbar, ada di semua halaman. Kalau diklik, muncul dialog
@@ -417,6 +429,9 @@ const SURPRISE_TV_GENRE_ALIASES = {
   Fantasy: 'Sci-Fi & Fantasy',
   War: 'War & Politics',
 };
+
+// genre khusus TV yang gak ditampilkan karena jarang dicari buat "mau nonton apa"
+const SURPRISE_TV_GENRE_SKIP = ['News', 'Talk'];
 
 const SURPRISE_DEFAULT_PREFS = { type: 'both', genres: [], maxRuntime: '', minRating: '', skipWatched: true };
 
@@ -484,6 +499,8 @@ async function pickSurpriseFromType(type, genreIds, prefs, skipKeys) {
         type,
         title: type === 'movie' ? r.title : r.name,
         posterPath: r.poster_path,
+        backdropPath: r.backdrop_path || '',
+        genreIds: Array.isArray(r.genre_ids) ? r.genre_ids : [],
         rating: r.vote_average,
         year: formatYear(type === 'movie' ? r.release_date : r.first_air_date),
         overview: r.overview || '',
@@ -602,10 +619,35 @@ function openSurpriseDialog() {
   });
   form.appendChild(buildSurpriseField('Type', segmented));
 
+  // genre: judul field + jumlah terpilih + tombol Clear di satu baris
+  const genreField = document.createElement('div');
+  genreField.className = 'dialog__field';
+  const genreHead = document.createElement('div');
+  genreHead.className = 'dialog__field-head';
+  const genreLabel = document.createElement('span');
+  genreLabel.className = 'dialog__label';
+  genreLabel.id = 'surpriseGenreLabel';
+  genreLabel.textContent = 'Genre';
+  const genreCount = document.createElement('span');
+  genreCount.className = 'dialog__count';
+  genreCount.setAttribute('aria-live', 'polite');
+  const genreClearBtn = document.createElement('button');
+  genreClearBtn.type = 'button';
+  genreClearBtn.className = 'dialog__link-btn';
+  genreClearBtn.textContent = 'Clear';
+  genreHead.append(genreLabel, genreCount, genreClearBtn);
+
   const genreHolder = document.createElement('div');
   genreHolder.className = 'chip-group';
+  genreHolder.setAttribute('role', 'group');
+  genreHolder.setAttribute('aria-labelledby', 'surpriseGenreLabel');
   genreHolder.textContent = 'Loading genres...';
-  form.appendChild(buildSurpriseField('Genre', genreHolder, 'Pick as many as you like, any one of them counts as a match.'));
+
+  const genreHint = document.createElement('p');
+  genreHint.className = 'dialog__hint';
+
+  genreField.append(genreHead, genreHolder, genreHint);
+  form.appendChild(genreField);
 
   const durationSelect = buildSurpriseSelect(SURPRISE_DURATIONS, prefs.maxRuntime, 'Duration', (v) => {
     prefs.maxRuntime = v;
@@ -665,23 +707,53 @@ function openSurpriseDialog() {
 
   dialog.appendChild(form);
   dialog.appendChild(resultView);
+  dialog.appendChild(buildDialogCloseButton(dialog)); // ditaruh terakhir supaya fokus awal tetap di form
   dialog.showModal();
 
   // ---------- genre ----------
   const genreInputs = new Map(); // nama genre -> checkbox
 
-  // di mode TV Shows, genre yang gak punya padanan di TMDB TV dibuat gak bisa dipilih
+  // genre yang bisa dipakai buat satu tipe (nama genre film, atau nama asli genre TV)
+  function isGenreAvailable(name, type) {
+    if (type === 'both') return true;
+    return resolveSurpriseGenreIds(type, [name], genreData[type]).length > 0;
+  }
+
+  function refreshGenreCount() {
+    const count = prefs.genres.length;
+    genreCount.textContent = count > 0 ? `${count} selected` : 'Any genre';
+    genreClearBtn.hidden = count === 0;
+  }
+
+  // genre yang gak ada di tipe terpilih disembunyikan (bukan cuma diredupkan),
+  // jadi semua chip yang kelihatan memang bisa dipilih
   function refreshGenreAvailability() {
     genreInputs.forEach((input, name) => {
-      const unavailable = prefs.type === 'tv' && resolveSurpriseGenreIds('tv', [name], genreData.tv).length === 0;
-      input.disabled = unavailable;
-      input.parentElement.title = unavailable ? 'Not available for TV shows' : '';
-      if (unavailable && input.checked) {
+      const available = isGenreAvailable(name, prefs.type);
+      input.closest('.chip').hidden = !available;
+      if (!available && input.checked) {
         input.checked = false;
         prefs.genres = prefs.genres.filter((g) => g !== name);
       }
     });
+
+    const hints = {
+      both: 'Pick any you like, a title only needs to match one. Leave empty for any genre.',
+      movie: 'Showing movie genres. A title only needs to match one.',
+      tv: 'Showing TV genres. A title only needs to match one.',
+    };
+    genreHint.textContent = genreInputs.size > 0 ? hints[prefs.type] : '';
+    refreshGenreCount();
   }
+
+  genreClearBtn.addEventListener('click', () => {
+    prefs.genres = [];
+    genreInputs.forEach((input) => {
+      input.checked = false;
+    });
+    refreshGenreCount();
+  });
+  refreshGenreCount();
 
   Promise.allSettled([fetchMovieGenres(), fetchTVGenres()]).then(([movieRes, tvRes]) => {
     genreData = {
@@ -689,12 +761,20 @@ function openSurpriseDialog() {
       tv: tvRes.status === 'fulfilled' ? tvRes.value.genres || [] : [],
     };
 
-    const names = genreData.movie.map((g) => g.name).filter((name) => name !== 'TV Movie');
+    // gabungan genre film + genre yang cuma ada di TV (Reality, Kids, dst).
+    // Genre TV gabungan ("Action & Adventure") sudah terwakili nama genre film-nya.
+    const aliasTargets = new Set(Object.values(SURPRISE_TV_GENRE_ALIASES));
+    const movieNames = genreData.movie.map((g) => g.name).filter((name) => name !== 'TV Movie');
+    const tvOnlyNames = genreData.tv
+      .map((g) => g.name)
+      .filter((name) => !aliasTargets.has(name) && !movieNames.includes(name) && !SURPRISE_TV_GENRE_SKIP.includes(name));
+    const names = [...movieNames, ...tvOnlyNames].sort((a, b) => a.localeCompare(b));
     genreHolder.textContent = '';
 
     if (names.length === 0) {
       genreHolder.textContent = 'Genres could not be loaded, the other filters still work.';
       prefs.genres = [];
+      refreshGenreCount();
       return;
     }
 
@@ -707,6 +787,7 @@ function openSurpriseDialog() {
       input.checked = prefs.genres.includes(name);
       input.addEventListener('change', () => {
         prefs.genres = input.checked ? [...prefs.genres, name] : prefs.genres.filter((g) => g !== name);
+        refreshGenreCount();
       });
       const text = document.createElement('span');
       text.textContent = name;
@@ -777,14 +858,30 @@ function openSurpriseDialog() {
 
   function renderResult(pick) {
     resultView.textContent = '';
-    resultView.appendChild(buildDialogHeader('How about this one?'));
 
     const detailUrl = `detail.html?id=${pick.id}&type=${pick.type}`;
+
+    // backdrop judul diredupkan di belakang kartu, biar terasa "sinematik"
+    const card = document.createElement('div');
+    card.className = 'surprise-card';
+    if (pick.backdropPath) {
+      const backdrop = document.createElement('img');
+      backdrop.className = 'surprise-card__backdrop';
+      backdrop.src = getImageUrl(pick.backdropPath, 'backdropSmall');
+      backdrop.alt = '';
+      backdrop.addEventListener('error', () => backdrop.remove());
+      card.appendChild(backdrop);
+    }
+
+    const eyebrow = document.createElement('p');
+    eyebrow.className = 'surprise-card__eyebrow';
+    eyebrow.textContent = 'Tonight, how about…';
+    card.appendChild(eyebrow);
 
     const posterLink = document.createElement('a');
     posterLink.className = 'surprise-result__poster';
     posterLink.href = detailUrl;
-    posterLink.setAttribute('aria-label', pick.title);
+    posterLink.setAttribute('aria-label', `${pick.title}, view details`);
     const img = document.createElement('img');
     img.src = getImageUrl(pick.posterPath, 'posterSmall');
     img.alt = '';
@@ -794,27 +891,63 @@ function openSurpriseDialog() {
     const info = document.createElement('div');
     info.className = 'surprise-result__info';
 
-    const kind = document.createElement('p');
-    kind.className = 'surprise-result__kind';
-    kind.textContent = `${pick.type === 'movie' ? 'Movie' : 'TV Show'} · ${pick.year} · ${formatRating(pick.rating)}`;
-
     const title = document.createElement('h3');
     title.className = 'surprise-result__title';
     title.textContent = pick.title;
 
+    // baris info singkat: tipe, tahun, rating
+    const meta = document.createElement('div');
+    meta.className = 'surprise-result__meta';
+    const typeTag = document.createElement('span');
+    typeTag.className = 'surprise-result__type';
+    typeTag.textContent = pick.type === 'movie' ? 'Movie' : 'TV Show';
+    meta.appendChild(typeTag);
+    if (pick.year && pick.year !== '-') {
+      const year = document.createElement('span');
+      year.textContent = pick.year;
+      meta.appendChild(year);
+    }
+    if (pick.rating) {
+      const rating = document.createElement('span');
+      rating.className = 'surprise-result__rating';
+      rating.setAttribute('aria-label', `Rated ${formatRating(pick.rating)} out of 10`);
+      rating.innerHTML =
+        '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>';
+      rating.appendChild(document.createTextNode(formatRating(pick.rating)));
+      meta.appendChild(rating);
+    }
+
+    info.appendChild(title);
+    info.appendChild(meta);
+
+    // genre judul ini (maksimal 3), yang cocok sama pilihan user ditandai
+    const genreLookup = new Map(genreData[pick.type].map((g) => [g.id, g.name]));
+    const chosenIds = new Set(resolveSurpriseGenreIds(pick.type, prefs.genres, genreData[pick.type]));
+    const pickGenres = pick.genreIds.filter((id) => genreLookup.has(id)).slice(0, 3);
+    if (pickGenres.length > 0) {
+      const tags = document.createElement('ul');
+      tags.className = 'surprise-result__genres';
+      tags.setAttribute('aria-label', 'Genres');
+      pickGenres.forEach((id) => {
+        const tag = document.createElement('li');
+        tag.textContent = genreLookup.get(id);
+        if (chosenIds.has(id)) tag.classList.add('is-match');
+        tags.appendChild(tag);
+      });
+      info.appendChild(tags);
+    }
+
     const overview = document.createElement('p');
     overview.className = 'surprise-result__overview';
     overview.textContent = pick.overview || 'No description available yet.';
-
-    info.appendChild(kind);
-    info.appendChild(title);
     info.appendChild(overview);
 
     const resultRow = document.createElement('div');
     resultRow.className = 'surprise-result__row';
     resultRow.appendChild(posterLink);
     resultRow.appendChild(info);
-    resultView.appendChild(resultRow);
+    card.appendChild(resultRow);
+    resultView.appendChild(card);
 
     const resultFooter = document.createElement('div');
     resultFooter.className = 'dialog__footer surprise-result__footer';
