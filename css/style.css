@@ -1855,19 +1855,6 @@ img.img-fallback {
   padding-right: 40px;
 }
 
-/* label field + info kecil di kanan (misal "2 selected · Clear") */
-.dialog__field-head {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-
-.dialog__count {
-  margin-left: auto;
-  font-size: 12.5px;
-  color: var(--text-muted);
-}
-
 .dialog__link-btn {
   padding: 2px 0;
   border: 0;
@@ -1939,66 +1926,254 @@ img.img-fallback {
   outline-offset: -2px;
 }
 
-/* chip genre, bisa dipilih lebih dari satu */
-.chip-group {
+/* pemilih genre bentuk dropdown (Surprise Me) */
+.genre-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.genre-picker__trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.genre-picker__trigger:hover {
+  border-color: var(--text-muted);
+}
+
+.genre-picker__trigger:focus-visible,
+.genre-picker.is-open .genre-picker__trigger {
+  outline: none;
+  border-color: var(--accent-gold);
+}
+
+.genre-picker__summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.genre-picker__summary.is-placeholder {
+  color: var(--text-secondary);
+}
+
+.genre-picker__summary-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.genre-picker__count {
+  flex-shrink: 0;
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-gold);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.genre-picker__chevron {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform var(--transition);
+}
+
+.genre-picker.is-open .genre-picker__chevron {
+  transform: rotate(180deg);
+}
+
+/* tag pilihan, klik buat hapus */
+.genre-picker__tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.chip {
-  position: relative;
+.genre-picker__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 10px 4px 12px;
+  border: 1px solid rgba(227, 179, 65, 0.35);
+  border-radius: 999px;
+  background: rgba(227, 179, 65, 0.12);
+  color: var(--accent-gold-soft);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
   cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
 }
 
-.chip input {
+.genre-picker__tag svg {
+  opacity: 0.75;
+}
+
+.genre-picker__tag:hover {
+  background: rgba(227, 179, 65, 0.2);
+  border-color: var(--accent-gold);
+}
+
+.genre-picker__tag:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+/* panel daftar genre, membuka di dalam alur form */
+.genre-picker__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+}
+
+.genre-picker__search {
+  padding: 9px 12px;
+}
+
+.genre-picker__list {
+  max-height: min(320px, 42vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 -4px;
+  padding: 0 4px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.genre-picker__group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.genre-picker__group + .genre-picker__group {
+  margin-top: 14px;
+}
+
+.genre-picker__group legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.genre-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 2px 8px;
+}
+
+.genre-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.genre-option:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.genre-option input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
 
-.chip span {
-  display: inline-flex;
+/* kotak centang buatan, emas saat terpilih */
+.genre-option span {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
+  gap: 10px;
+  min-width: 0;
+}
+
+.genre-option span::before {
+  content: '';
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--border);
+  border-radius: 5px;
   background: var(--surface);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-secondary);
-  transition: border-color var(--transition), color var(--transition), background var(--transition);
+  transition: background var(--transition), border-color var(--transition);
 }
 
-.chip:hover span {
+.genre-option input:checked + span {
   color: var(--text-primary);
-  border-color: var(--text-muted);
-}
-
-/* terpilih: latar emas + tanda centang, jadi gak cuma beda warna */
-.chip input:checked + span {
-  padding-left: 10px;
-  background: var(--accent-gold);
-  border-color: var(--accent-gold);
-  color: var(--bg);
   font-weight: 600;
 }
 
-.chip input:checked + span::before {
-  content: '';
-  width: 12px;
-  height: 12px;
-  flex-shrink: 0;
-  background: currentColor;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center / contain no-repeat;
+.genre-option input:checked + span::before {
+  border-color: var(--accent-gold);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230a0a0d' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center / 12px no-repeat, var(--accent-gold);
 }
 
-.chip input:focus-visible + span {
+.genre-option input:focus-visible + span::before {
   outline: 2px solid var(--accent-gold-soft);
   outline-offset: 2px;
+}
+
+.genre-picker__empty {
+  padding: 8px 4px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.genre-picker__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.genre-picker__done {
+  margin-left: auto;
+  min-height: 36px;
+  padding: 8px 18px;
+  font-size: 13.5px;
 }
 
 /* hasil Surprise Me di dalam dialog */

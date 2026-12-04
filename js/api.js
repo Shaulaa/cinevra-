@@ -398,14 +398,18 @@ function fetchPersonCombinedCredits(id) {
 /**
  * Discover film atau TV dengan filter yang dipilih di dialog Surprise Me.
  * @param {'movie'|'tv'} type
- * @param {Object} options - { page, genreIds (array), maxRuntime, minRating }
- *   genreIds digabung dengan "|" artinya cukup cocok salah satu genre.
+ * @param {Object} options - { page, genreIds (array), keywordIds (array), maxRuntime, minRating }
+ *   genreIds dan keywordIds digabung dengan "|" artinya cukup cocok salah satu.
  */
-function fetchDiscoverForSurprise(type, { page = 1, genreIds = [], maxRuntime = '', minRating = '' } = {}) {
+function fetchDiscoverForSurprise(
+  type,
+  { page = 1, genreIds = [], keywordIds = [], maxRuntime = '', minRating = '' } = {}
+) {
   const params = {
     page,
     sort_by: 'popularity.desc',
     with_genres: genreIds.join('|'),
+    with_keywords: keywordIds.join('|'),
     'with_runtime.lte': maxRuntime,
     // durasi 0 artinya belum diisi di TMDB, jangan ikut kepilih
     'with_runtime.gte': maxRuntime ? 1 : '',
