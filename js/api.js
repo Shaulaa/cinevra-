@@ -427,3 +427,11 @@ function fetchDiscoverForSurprise(
 
   return tmdbFetch(`/discover/${type}`, params);
 }
+
+/**
+ * Data tambahan buat kartu hasil Surprise Me dalam satu request:
+ * video (trailer), provider streaming, dan keyword judulnya.
+ */
+function fetchSurpriseExtras(type, id) {
+  return tmdbFetch(`/${type}/${id}`, { append_to_response: 'videos,watch/providers,keywords' });
+}

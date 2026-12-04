@@ -752,61 +752,6 @@ async function loadWhereToWatch(id, type) {
 }
 
 /**
- * Format nama negara dari kode ISO ('ID' -> 'Indonesia'). Pakai
- * Intl.DisplayNames kalau browsernya support, kalau tidak fallback
- * ke kode negaranya aja biar tetap jalan.
- */
-function getCountryDisplayName(code) {
-  try {
-    return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) || code;
-  } catch (error) {
-    return code;
-  }
-}
-
-/**
- * TMDB cuma ngasih satu link per negara (halaman watch di TMDB sendiri,
- * yang isinya nge-list smua provider terus baru diarahkan lagi ke
- * JustWatch). Gak ada API resminya buat deep link langsung ke halaman
- * judul ini di tiap provider. Jadi biar klik logo gak muter dulu lewat
- * TMDB, tiap provider populer dipetakan ke URL pencarian di situs
- * aslinya masing-masing, provider yang belum ada di daftar fallback ke
- * pencarian Google (tetap lebih langsung dibanding lewat TMDB).
- */
-const PROVIDER_SEARCH_URL_BUILDERS = {
-  netflix: (q) => `https://www.netflix.com/search?q=${q}`,
-  'disney plus': (q) => `https://www.disneyplus.com/search?q=${q}`,
-  'amazon prime video': (q) => `https://www.primevideo.com/search/ref=atv_nb_sr?phrase=${q}`,
-  'amazon video': (q) => `https://www.primevideo.com/search/ref=atv_nb_sr?phrase=${q}`,
-  'apple tv': (q) => `https://tv.apple.com/search?term=${q}`,
-  'apple tv plus': (q) => `https://tv.apple.com/search?term=${q}`,
-  max: (q) => `https://play.max.com/search?q=${q}`,
-  'hbo max': (q) => `https://play.max.com/search?q=${q}`,
-  hulu: (q) => `https://www.hulu.com/search?q=${q}`,
-  vidio: (q) => `https://www.vidio.com/search?q=${q}`,
-  iqiyi: (q) => `https://www.iq.com/search?query=${q}`,
-  wetv: (q) => `https://wetv.vip/en/search?q=${q}`,
-  viu: (q) => `https://www.viu.com/ott/id/id/all/search?q=${q}`,
-  'google play movies': (q) => `https://play.google.com/store/search?q=${q}&c=movies`,
-  youtube: (q) => `https://www.youtube.com/results?search_query=${q}`,
-  'youtube premium': (q) => `https://www.youtube.com/results?search_query=${q}`,
-};
-
-function buildProviderWatchUrl(provider, title, fallbackLink) {
-  const name = (provider.provider_name || '').toLowerCase();
-  const query = encodeURIComponent(title || provider.provider_name || '');
-
-  const matchedKey = Object.keys(PROVIDER_SEARCH_URL_BUILDERS).find((key) => name.includes(key));
-  if (matchedKey) return PROVIDER_SEARCH_URL_BUILDERS[matchedKey](query);
-
-  if (title) {
-    return `https://www.google.com/search?q=${encodeURIComponent(`${provider.provider_name} ${title}`)}`;
-  }
-
-  return fallbackLink || null;
-}
-
-/**
  * Section Where to Watch bisa nampilin data provider dari negara mana pun
  * yang tersedia di response TMDB, bukan cuma negara default (ID/US), lewat
  * dropdown pemilih negara. Fetch cuma sekali (loadWhereToWatch), ganti

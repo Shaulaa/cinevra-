@@ -387,6 +387,65 @@ function buildDialogCloseButton(dialog) {
 }
 
 /* =========================================================
+   PROVIDER STREAMING (dipakai halaman detail dan kartu Surprise Me)
+   ========================================================= */
+
+/**
+ * Format nama negara dari kode ISO ('ID' -> 'Indonesia'). Pakai
+ * Intl.DisplayNames kalau browsernya support, kalau tidak fallback
+ * ke kode negaranya aja biar tetap jalan.
+ */
+function getCountryDisplayName(code) {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) || code;
+  } catch (error) {
+    return code;
+  }
+}
+
+/**
+ * TMDB cuma ngasih satu link per negara (halaman watch di TMDB sendiri,
+ * yang isinya nge-list smua provider terus baru diarahkan lagi ke
+ * JustWatch). Gak ada API resminya buat deep link langsung ke halaman
+ * judul ini di tiap provider. Jadi biar klik logo gak muter dulu lewat
+ * TMDB, tiap provider populer dipetakan ke URL pencarian di situs
+ * aslinya masing-masing, provider yang belum ada di daftar fallback ke
+ * pencarian Google (tetap lebih langsung dibanding lewat TMDB).
+ */
+const PROVIDER_SEARCH_URL_BUILDERS = {
+  netflix: (q) => `https://www.netflix.com/search?q=${q}`,
+  'disney plus': (q) => `https://www.disneyplus.com/search?q=${q}`,
+  'amazon prime video': (q) => `https://www.primevideo.com/search/ref=atv_nb_sr?phrase=${q}`,
+  'amazon video': (q) => `https://www.primevideo.com/search/ref=atv_nb_sr?phrase=${q}`,
+  'apple tv': (q) => `https://tv.apple.com/search?term=${q}`,
+  'apple tv plus': (q) => `https://tv.apple.com/search?term=${q}`,
+  max: (q) => `https://play.max.com/search?q=${q}`,
+  'hbo max': (q) => `https://play.max.com/search?q=${q}`,
+  hulu: (q) => `https://www.hulu.com/search?q=${q}`,
+  vidio: (q) => `https://www.vidio.com/search?q=${q}`,
+  iqiyi: (q) => `https://www.iq.com/search?query=${q}`,
+  wetv: (q) => `https://wetv.vip/en/search?q=${q}`,
+  viu: (q) => `https://www.viu.com/ott/id/id/all/search?q=${q}`,
+  'google play movies': (q) => `https://play.google.com/store/search?q=${q}&c=movies`,
+  youtube: (q) => `https://www.youtube.com/results?search_query=${q}`,
+  'youtube premium': (q) => `https://www.youtube.com/results?search_query=${q}`,
+};
+
+function buildProviderWatchUrl(provider, title, fallbackLink) {
+  const name = (provider.provider_name || '').toLowerCase();
+  const query = encodeURIComponent(title || provider.provider_name || '');
+
+  const matchedKey = Object.keys(PROVIDER_SEARCH_URL_BUILDERS).find((key) => name.includes(key));
+  if (matchedKey) return PROVIDER_SEARCH_URL_BUILDERS[matchedKey](query);
+
+  if (title) {
+    return `https://www.google.com/search?q=${encodeURIComponent(`${provider.provider_name} ${title}`)}`;
+  }
+
+  return fallbackLink || null;
+}
+
+/* =========================================================
    SURPRISE ME
    Tombol di navbar, ada di semua halaman. Kalau diklik, muncul dialog
    buat milih selera (film/TV, genre, durasi maksimal, rating minimum,
@@ -512,6 +571,41 @@ const SURPRISE_DEFAULT_PREFS = {
   minRating: '',
   skipWatched: true,
 };
+
+// preset suasana sekali klik. Tiap preset cuma mengisi filter yang sudah ada,
+// jadi user tetap bisa lihat dan ubah hasilnya lewat "Change filters".
+const SURPRISE_MOODS = [
+  {
+    label: 'Date night',
+    description: 'Romance or comedy movies, under 2.5 hours',
+    prefs: { type: 'movie', genres: ['Romance', 'Comedy'], keywords: [], maxRuntime: '150', minRating: '6' },
+  },
+  {
+    label: 'Something short',
+    description: 'Movies up to 90 minutes',
+    prefs: { type: 'movie', genres: [], keywords: [], maxRuntime: '90', minRating: '6' },
+  },
+  {
+    label: 'Family night',
+    description: 'Family and animation picks for all ages',
+    prefs: { type: 'both', genres: ['Family', 'Animation'], keywords: [], maxRuntime: '', minRating: '6' },
+  },
+  {
+    label: 'Mind-bending',
+    description: 'Mysteries, time travel and psychological thrillers',
+    prefs: { type: 'both', genres: ['Mystery'], keywords: [4379, 12565, 10410], maxRuntime: '', minRating: '7' },
+  },
+  {
+    label: 'Scary night',
+    description: 'Horror, zombies, ghosts and the supernatural',
+    prefs: { type: 'both', genres: ['Horror'], keywords: [12377, 162846, 6152], maxRuntime: '', minRating: '6' },
+  },
+  {
+    label: 'Binge-worthy',
+    description: 'TV shows rated 8 and up',
+    prefs: { type: 'tv', genres: [], keywords: [], maxRuntime: '', minRating: '8' },
+  },
+];
 
 function loadSurprisePrefs() {
   try {
@@ -961,6 +1055,15 @@ function buildSurpriseGenrePicker(prefs) {
       close({ focusTrigger: false });
       this.refresh();
     },
+
+    // centang ulang semua opsi sesuai prefs (dipakai preset suasana)
+    syncFromPrefs() {
+      options.forEach(({ input }, key) => {
+        input.checked = isSelected(key);
+      });
+      close({ focusTrigger: false });
+      this.refresh();
+    },
   };
 }
 
@@ -978,6 +1081,26 @@ function openSurpriseDialog() {
   form.className = 'dialog__body';
   form.noValidate = true;
   form.appendChild(buildDialogHeader('Surprise Me', 'Tell us what you are in the mood for and we will pick something.'));
+
+  // preset suasana: sekali klik langsung isi filter lalu memilih judul
+  const moods = document.createElement('div');
+  moods.className = 'surprise-moods';
+  SURPRISE_MOODS.forEach((mood) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'surprise-mood';
+    btn.textContent = mood.label;
+    btn.title = mood.description;
+    btn.setAttribute('aria-label', `${mood.label}: ${mood.description}`);
+    btn.addEventListener('click', () => applyMood(mood));
+    moods.appendChild(btn);
+  });
+  form.appendChild(buildSurpriseField('Quick moods', moods));
+
+  const orDivider = document.createElement('p');
+  orDivider.className = 'surprise-divider';
+  orDivider.textContent = 'or set your own';
+  form.appendChild(orDivider);
 
   // tipe, radio yang disembunyikan dan dibungkus label (gaya .segmented)
   const segmented = document.createElement('div');
@@ -1069,7 +1192,8 @@ function openSurpriseDialog() {
   dialog.showModal();
 
   // ---------- genre ----------
-  Promise.allSettled([fetchMovieGenres(), fetchTVGenres()]).then(([movieRes, tvRes]) => {
+  // disimpan supaya pemilihan (misal dari preset) menunggu daftar genre siap
+  const genresReady = Promise.allSettled([fetchMovieGenres(), fetchTVGenres()]).then(([movieRes, tvRes]) => {
     genreData = {
       movie: movieRes.status === 'fulfilled' ? movieRes.value.genres || [] : [],
       tv: tvRes.status === 'fulfilled' ? tvRes.value.genres || [] : [],
@@ -1089,6 +1213,20 @@ function openSurpriseDialog() {
     showMessage('');
   });
 
+  function applyMood(mood) {
+    Object.assign(prefs, mood.prefs, {
+      genres: [...mood.prefs.genres],
+      keywords: [...mood.prefs.keywords],
+    });
+    segmented.querySelectorAll('input').forEach((radio) => {
+      radio.checked = radio.value === prefs.type;
+    });
+    durationSelect.value = prefs.maxRuntime;
+    ratingSelect.value = prefs.minRating;
+    genrePicker.syncFromPrefs();
+    form.requestSubmit();
+  }
+
   // ---------- aksi ----------
   function showMessage(text) {
     messageEl.textContent = text;
@@ -1096,7 +1234,11 @@ function openSurpriseDialog() {
   }
 
   // return judul yang terpilih, atau null kalau gagal (pesannya sudah ditampilkan)
+  let picking = false;
+
   async function runPick() {
+    if (picking) return null;
+    picking = true;
     showMessage('');
     submitBtn.disabled = true;
     submitBtn.classList.add('is-loading');
@@ -1104,6 +1246,7 @@ function openSurpriseDialog() {
     saveSurprisePrefs(prefs);
 
     try {
+      await genresReady;
       const pick = await pickSurprise(prefs, genreData, seenKeys);
       if (!pick) {
         showMessage(
@@ -1114,12 +1257,18 @@ function openSurpriseDialog() {
         return null;
       }
       seenKeys.add(`${pick.type}:${pick.id}`);
+      // simpan pilihan user saat judul ini dipilih, buat baris "Matches your pick"
+      pick.wanted = {
+        genreIds: resolveSurpriseGenreIds(pick.type, prefs.genres, genreData[pick.type]),
+        keywordIds: [...prefs.keywords],
+      };
       return pick;
     } catch (error) {
       console.error('Gagal memilih judul acak:', error);
       showMessage('Could not reach TMDB, please try again.');
       return null;
     } finally {
+      picking = false;
       submitBtn.disabled = false;
       submitBtn.classList.remove('is-loading');
       submitBtn.textContent = 'Surprise me';
@@ -1129,6 +1278,86 @@ function openSurpriseDialog() {
   function showForm() {
     resultView.hidden = true;
     form.hidden = false;
+  }
+
+  // ---------- riwayat hasil (buat tombol Previous / Next) ----------
+  const history = [];
+  let historyIndex = -1;
+
+  function addToHistory(pick) {
+    history.push(pick);
+    historyIndex = history.length - 1;
+    renderResult(pick);
+  }
+
+  function showHistory(index) {
+    if (index < 0 || index >= history.length) return;
+    historyIndex = index;
+    renderResult(history[index]);
+  }
+
+  // setelah kartu diganti, fokus balik ke tombol navigasi yang sama,
+  // atau ke tombol satunya kalau yang tadi sudah mentok (disabled)
+  function focusHistoryNav(index) {
+    const buttons = resultView.querySelectorAll('.surprise-card__nav-btn');
+    const target = buttons[index] && !buttons[index].disabled ? buttons[index] : buttons[1 - index];
+    target?.focus();
+  }
+
+  // trailer, provider, dan keyword diambil sekali per judul lalu disimpan di objeknya
+  function loadExtras(pick) {
+    if (!pick.extrasPromise) {
+      pick.extrasPromise = fetchSurpriseExtras(pick.type, pick.id).catch((error) => {
+        console.error('Gagal memuat info tambahan Surprise Me:', error);
+        pick.extrasPromise = null; // boleh dicoba lagi kalau judul ini dibuka ulang
+        return null;
+      });
+    }
+    return pick.extrasPromise;
+  }
+
+  function buildIconButton(className, iconSvg, text) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = className;
+    btn.insertAdjacentHTML('afterbegin', iconSvg);
+    const label = document.createElement('span');
+    label.textContent = text;
+    btn.appendChild(label);
+    return { btn, label };
+  }
+
+  const ICON_BOOKMARK =
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>';
+  const ICON_PLAY =
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>';
+  const ICON_CHEVRON_LEFT =
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>';
+  const ICON_CHEVRON_RIGHT =
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>';
+
+  // provider yang ditampilkan: negara ID dulu, kalau gak ada pakai US.
+  // Streaming/gratis diutamakan, sewa/beli cuma kalau gak ada yang streaming.
+  function pickProviders(results) {
+    const country = ['ID', 'US'].find((code) =>
+      ['flatrate', 'free', 'ads', 'rent', 'buy'].some((key) => (results[code]?.[key] || []).length > 0)
+    );
+    if (!country) return null;
+    const data = results[country];
+    const collect = (keys) => {
+      const seen = new Set();
+      const all = keys
+        .flatMap((key) => data[key] || [])
+        .filter((p) => (seen.has(p.provider_id) ? false : seen.add(p.provider_id)))
+        .sort((a, b) => (a.display_priority ?? 99) - (b.display_priority ?? 99));
+      // versi "... Amazon Channel" / "... Apple TV Channel" cuma langganan yang sama
+      // lewat toko lain, jadi disembunyikan kalau masih ada pilihan lain
+      const direct = all.filter((p) => !/channel/i.test(p.provider_name || ''));
+      return (direct.length > 0 ? direct : all).slice(0, 6);
+    };
+    const streaming = collect(['flatrate', 'free', 'ads']);
+    if (streaming.length > 0) return { country, label: 'Stream', providers: streaming, link: data.link };
+    return { country, label: 'Rent or buy', providers: collect(['rent', 'buy']), link: data.link };
   }
 
   function renderResult(pick) {
@@ -1148,10 +1377,45 @@ function openSurpriseDialog() {
       card.appendChild(backdrop);
     }
 
+    // baris atas: judul kecil + navigasi riwayat (kalau sudah lebih dari satu)
+    const topBar = document.createElement('div');
+    topBar.className = 'surprise-card__top';
     const eyebrow = document.createElement('p');
     eyebrow.className = 'surprise-card__eyebrow';
     eyebrow.textContent = 'Tonight, how about…';
-    card.appendChild(eyebrow);
+    topBar.appendChild(eyebrow);
+
+    if (history.length > 1) {
+      const nav = document.createElement('div');
+      nav.className = 'surprise-card__nav';
+      const prevBtn = document.createElement('button');
+      prevBtn.type = 'button';
+      prevBtn.className = 'surprise-card__nav-btn';
+      prevBtn.setAttribute('aria-label', 'Previous pick');
+      prevBtn.innerHTML = ICON_CHEVRON_LEFT;
+      prevBtn.disabled = historyIndex === 0;
+      prevBtn.addEventListener('click', () => {
+        showHistory(historyIndex - 1);
+        focusHistoryNav(0);
+      });
+      const position = document.createElement('span');
+      position.className = 'surprise-card__position';
+      position.textContent = `${historyIndex + 1} / ${history.length}`;
+      position.setAttribute('aria-label', `Pick ${historyIndex + 1} of ${history.length}`);
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.className = 'surprise-card__nav-btn';
+      nextBtn.setAttribute('aria-label', 'Next pick');
+      nextBtn.innerHTML = ICON_CHEVRON_RIGHT;
+      nextBtn.disabled = historyIndex === history.length - 1;
+      nextBtn.addEventListener('click', () => {
+        showHistory(historyIndex + 1);
+        focusHistoryNav(1);
+      });
+      nav.append(prevBtn, position, nextBtn);
+      topBar.appendChild(nav);
+    }
+    card.appendChild(topBar);
 
     const posterLink = document.createElement('a');
     posterLink.className = 'surprise-result__poster';
@@ -1196,8 +1460,9 @@ function openSurpriseDialog() {
     info.appendChild(meta);
 
     // genre judul ini (maksimal 3), yang cocok sama pilihan user ditandai
+    const wanted = pick.wanted || { genreIds: [], keywordIds: [] };
     const genreLookup = new Map(genreData[pick.type].map((g) => [g.id, g.name]));
-    const chosenIds = new Set(resolveSurpriseGenreIds(pick.type, prefs.genres, genreData[pick.type]));
+    const chosenIds = new Set(wanted.genreIds);
     const pickGenres = pick.genreIds.filter((id) => genreLookup.has(id)).slice(0, 3);
     if (pickGenres.length > 0) {
       const tags = document.createElement('ul');
@@ -1212,6 +1477,25 @@ function openSurpriseDialog() {
       info.appendChild(tags);
     }
 
+    // "Matches your pick": genre langsung ketahuan, subgenre (keyword) setelah info tambahan dimuat
+    const matchLine = document.createElement('p');
+    matchLine.className = 'surprise-result__match';
+    matchLine.hidden = true;
+    info.appendChild(matchLine);
+    const genreMatches = pick.genreIds.filter((id) => chosenIds.has(id)).map((id) => genreLookup.get(id));
+    function renderMatches(keywordMatches = []) {
+      const names = [...new Set([...genreMatches, ...keywordMatches])];
+      matchLine.hidden = names.length === 0;
+      matchLine.textContent = '';
+      if (names.length === 0) return;
+      matchLine.insertAdjacentHTML(
+        'afterbegin',
+        '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>'
+      );
+      matchLine.appendChild(document.createTextNode(`Matches your pick: ${names.join(', ')}`));
+    }
+    renderMatches();
+
     const overview = document.createElement('p');
     overview.className = 'surprise-result__overview';
     overview.textContent = pick.overview || 'No description available yet.';
@@ -1222,7 +1506,138 @@ function openSurpriseDialog() {
     resultRow.appendChild(posterLink);
     resultRow.appendChild(info);
     card.appendChild(resultRow);
+
+    // ---------- aksi cepat: watchlist + trailer ----------
+    const quick = document.createElement('div');
+    quick.className = 'surprise-result__quick';
+
+    const watchlistItem = {
+      id: pick.id,
+      type: pick.type,
+      title: pick.title,
+      posterPath: pick.posterPath,
+      rating: pick.rating,
+      year: pick.year,
+    };
+    const { btn: watchBtn, label: watchLabel } = buildIconButton('surprise-action', ICON_BOOKMARK, '');
+    function syncWatchBtn() {
+      const saved = isInWatchlist(pick.id, pick.type);
+      watchBtn.classList.toggle('is-active', saved);
+      watchBtn.setAttribute('aria-pressed', String(saved));
+      watchLabel.textContent = saved ? 'In Watchlist' : 'Add to Watchlist';
+    }
+    syncWatchBtn();
+    watchBtn.addEventListener('click', async () => {
+      watchBtn.disabled = true;
+      try {
+        await toggleWatchlist(watchlistItem);
+      } catch (error) {
+        console.error('Gagal mengubah watchlist:', error);
+        showToast('Could not update your Watchlist, please try again');
+      } finally {
+        watchBtn.disabled = false;
+        syncWatchBtn();
+      }
+    });
+
+    const { btn: trailerBtn, label: trailerLabel } = buildIconButton('surprise-action', ICON_PLAY, 'Trailer');
+    trailerBtn.disabled = true;
+    trailerBtn.setAttribute('aria-expanded', 'false');
+    quick.append(watchBtn, trailerBtn);
+    card.appendChild(quick);
+
+    const trailerWrap = document.createElement('div');
+    trailerWrap.className = 'surprise-result__trailer';
+    trailerWrap.hidden = true;
+    card.appendChild(trailerWrap);
+
+    // ---------- tempat nonton ----------
+    const where = document.createElement('div');
+    where.className = 'surprise-result__where';
+    const whereLabel = document.createElement('p');
+    whereLabel.className = 'surprise-result__where-label';
+    whereLabel.textContent = 'Where to watch';
+    const whereBody = document.createElement('div');
+    whereBody.className = 'surprise-result__providers is-loading';
+    whereBody.setAttribute('aria-busy', 'true');
+    for (let i = 0; i < 3; i += 1) {
+      const skeleton = document.createElement('span');
+      skeleton.className = 'surprise-result__provider-skeleton';
+      whereBody.appendChild(skeleton);
+    }
+    where.append(whereLabel, whereBody);
+    card.appendChild(where);
+
     resultView.appendChild(card);
+
+    loadExtras(pick).then((extras) => {
+      if (!card.isConnected) return; // kartunya sudah diganti judul lain atau dialog ditutup
+
+      // subgenre yang cocok
+      const keywordList = extras?.keywords?.keywords || extras?.keywords?.results || [];
+      const keywordNames = new Map(SURPRISE_KEYWORD_GROUPS.flatMap((g) => g.items).map((k) => [k.id, k.name]));
+      const wantedKeywords = new Set(wanted.keywordIds);
+      renderMatches(keywordList.filter((k) => wantedKeywords.has(k.id)).map((k) => keywordNames.get(k.id)));
+
+      // trailer YouTube resmi, teaser kalau trailer gak ada
+      const videos = extras?.videos?.results || [];
+      const trailer =
+        videos.find((v) => v.site === 'YouTube' && v.type === 'Trailer') ||
+        videos.find((v) => v.site === 'YouTube' && v.type === 'Teaser');
+      if (trailer) {
+        trailerBtn.disabled = false;
+        trailerBtn.addEventListener('click', () => {
+          const opening = trailerWrap.hidden;
+          trailerWrap.textContent = ''; // hentikan video saat ditutup
+          if (opening) {
+            const iframe = document.createElement('iframe');
+            iframe.src = `https://www.youtube.com/embed/${encodeURIComponent(trailer.key)}?autoplay=1`;
+            iframe.title = `${pick.title} trailer`;
+            iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
+            iframe.allowFullscreen = true;
+            trailerWrap.appendChild(iframe);
+          }
+          trailerWrap.hidden = !opening;
+          trailerBtn.setAttribute('aria-expanded', String(opening));
+          trailerLabel.textContent = opening ? 'Hide trailer' : 'Trailer';
+        });
+      } else {
+        trailerLabel.textContent = extras ? 'No trailer' : 'Trailer';
+      }
+
+      // provider streaming
+      whereBody.classList.remove('is-loading');
+      whereBody.removeAttribute('aria-busy');
+      whereBody.textContent = '';
+      const providers = extras ? pickProviders(extras['watch/providers']?.results || {}) : null;
+      if (!providers) {
+        whereLabel.textContent = 'Where to watch';
+        const none = document.createElement('p');
+        none.className = 'surprise-result__where-empty';
+        none.textContent = extras ? 'Not on streaming services we know of yet.' : 'Could not load streaming info.';
+        whereBody.appendChild(none);
+        return;
+      }
+      whereLabel.textContent = `${providers.label} in ${getCountryDisplayName(providers.country)}`;
+      providers.providers.forEach((provider) => {
+        const url = buildProviderWatchUrl(provider, pick.title, providers.link);
+        const tile = document.createElement(url ? 'a' : 'span');
+        tile.className = 'surprise-result__provider';
+        tile.title = provider.provider_name;
+        tile.setAttribute('aria-label', `${provider.provider_name}${url ? ', opens in a new tab' : ''}`);
+        if (url) {
+          tile.href = url;
+          tile.target = '_blank';
+          tile.rel = 'noopener noreferrer';
+        }
+        const logo = document.createElement('img');
+        logo.src = getImageUrl(provider.logo_path, 'providerLogo');
+        logo.alt = '';
+        logo.loading = 'lazy';
+        tile.appendChild(logo);
+        whereBody.appendChild(tile);
+      });
+    });
 
     const resultFooter = document.createElement('div');
     resultFooter.className = 'dialog__footer surprise-result__footer';
@@ -1241,7 +1656,7 @@ function openSurpriseDialog() {
       againBtn.disabled = true;
       againBtn.textContent = 'Picking...';
       const next = await runPick();
-      if (next) renderResult(next);
+      if (next) addToHistory(next);
       else showForm(); // gagal atau habis, balik ke form supaya pesannya kelihatan
     });
 
@@ -1257,14 +1672,14 @@ function openSurpriseDialog() {
 
     form.hidden = true;
     resultView.hidden = false;
-    openLink.focus();
+    if (!resultView.contains(document.activeElement)) openLink.focus();
   }
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     genrePicker.close({ focusTrigger: false });
     const pick = await runPick();
-    if (pick) renderResult(pick);
+    if (pick) addToHistory(pick);
   });
 }
 

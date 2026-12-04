@@ -2192,12 +2192,15 @@ img.img-fallback {
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
 
+/* backdrop cuma di bagian atas kartu lalu memudar, jadi bagian bawah
+   (watchlist, trailer, provider) tetap polos dan gak ada garis di ujungnya */
 .surprise-card__backdrop {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   z-index: -2;
   width: 100%;
-  height: 100%;
+  height: 300px;
   object-fit: cover;
   object-position: center 25%;
   opacity: 0.4;
@@ -2206,14 +2209,70 @@ img.img-fallback {
 .surprise-card::before {
   content: '';
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 301px;
   z-index: -1;
   background: linear-gradient(180deg, rgba(19, 19, 23, 0.35) 0%, rgba(19, 19, 23, 0.85) 55%, var(--bg-elevated) 100%);
 }
 
+/* baris atas kartu: judul kecil + navigasi riwayat, kanan dikosongkan buat tombol X */
+.surprise-card__top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  margin: -6px 0 12px;
+  padding-right: 48px;
+}
+
+.surprise-card__nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.surprise-card__nav-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: rgba(19, 19, 23, 0.8);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.surprise-card__nav-btn:hover:not(:disabled) {
+  border-color: var(--text-muted);
+  background: var(--surface-hover);
+}
+
+.surprise-card__nav-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.surprise-card__nav-btn:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+.surprise-card__position {
+  min-width: 40px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
 .surprise-card__eyebrow {
-  margin-bottom: 16px;
-  padding-right: 44px; /* jangan ketabrak tombol X */
+  min-width: 0;
+  white-space: nowrap;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -2329,6 +2388,211 @@ img.img-fallback {
   flex-wrap: wrap;
 }
 
+/* alasan judul ini terpilih */
+.surprise-result__match {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent-gold-soft);
+}
+
+.surprise-result__match svg {
+  flex-shrink: 0;
+}
+
+/* aksi cepat di bawah poster: watchlist + trailer */
+.surprise-result__quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.surprise-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(24, 24, 29, 0.85);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition), color var(--transition);
+}
+
+.surprise-action:hover:not(:disabled) {
+  border-color: var(--text-muted);
+  background: var(--surface-hover);
+}
+
+.surprise-action:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.surprise-action:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+/* sudah di watchlist: ikon bookmark terisi emas */
+.surprise-action.is-active {
+  border-color: rgba(227, 179, 65, 0.45);
+  background: rgba(227, 179, 65, 0.12);
+  color: var(--accent-gold-soft);
+}
+
+.surprise-action.is-active svg {
+  fill: currentColor;
+}
+
+.surprise-result__trailer {
+  position: relative;
+  margin-top: 14px;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: #000;
+}
+
+.surprise-result__trailer iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* tempat nonton */
+.surprise-result__where {
+  margin-top: 18px;
+}
+
+.surprise-result__where-label {
+  margin-bottom: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.surprise-result__providers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 40px;
+}
+
+.surprise-result__provider,
+.surprise-result__provider-skeleton {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+}
+
+.surprise-result__provider {
+  transition: transform var(--transition), border-color var(--transition);
+}
+
+.surprise-result__provider:hover,
+.surprise-result__provider:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--accent-gold);
+}
+
+.surprise-result__provider:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+.surprise-result__provider img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.surprise-result__provider-skeleton {
+  animation: surprise-skeleton 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes surprise-skeleton {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
+}
+
+.surprise-result__where-empty {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+/* preset suasana di atas form */
+.surprise-moods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.surprise-mood {
+  min-height: 36px;
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition), color var(--transition);
+}
+
+.surprise-mood:hover {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold-soft);
+}
+
+.surprise-mood:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+/* pemisah "or set your own" */
+.surprise-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -4px 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.surprise-divider::before,
+.surprise-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .surprise-result__provider-skeleton {
+    animation: none;
+  }
+}
+
 /* checkbox dengan teks di sampingnya */
 .check {
   display: flex;
@@ -2407,6 +2671,29 @@ img.img-fallback {
 
   .surprise-result__title {
     font-size: 21px;
+  }
+
+  .surprise-card__top {
+    gap: 8px;
+    padding-right: 44px;
+  }
+
+  .surprise-card__nav {
+    gap: 2px;
+  }
+
+  .surprise-card__nav-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .surprise-card__eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.05em;
+  }
+
+  .surprise-card__position {
+    min-width: 30px;
   }
 
   .surprise-result__overview {
