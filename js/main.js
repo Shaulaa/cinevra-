@@ -561,6 +561,55 @@ const SURPRISE_KEYWORD_GROUPS = [
   },
 ];
 
+// kata lain yang sering dipakai orang buat cari genre, ikut dicocokkan di kotak cari
+const SURPRISE_GENRE_SYNONYMS = {
+  Action: 'fight explosive',
+  Animation: 'cartoon animated',
+  Comedy: 'funny humor humour romcom laugh',
+  Crime: 'gangster mafia heist',
+  Documentary: 'doc docs real',
+  Family: 'kids children',
+  Fantasy: 'magic',
+  History: 'historical period',
+  Horror: 'scary spooky creepy',
+  Kids: 'children cartoon',
+  Music: 'concert band',
+  Mystery: 'whodunit detective',
+  Reality: 'reality tv',
+  Romance: 'romantic love romcom',
+  'Science Fiction': 'sci fi scifi',
+  Soap: 'soap opera telenovela',
+  Thriller: 'suspense',
+  War: 'military',
+  Western: 'cowboy',
+  Superhero: 'marvel dc comic heroes',
+  'Martial Arts': 'kung fu fighting',
+  Heist: 'robbery',
+  Spy: 'espionage secret agent',
+  'Serial Killer': 'murder',
+  'Psychological Thriller': 'mind twist',
+  Gangster: 'mafia mob',
+  'Time Travel': 'time loop',
+  Space: 'astronaut',
+  Alien: 'ufo',
+  'Post-Apocalyptic': 'apocalypse end of the world',
+  'Artificial Intelligence': 'ai',
+  Zombie: 'undead',
+  Ghost: 'haunted',
+  Supernatural: 'paranormal',
+  Monster: 'creature',
+  Anime: 'japanese manga',
+  'Based on a True Story': 'real biopic',
+  'Based on a Comic': 'superhero manga',
+  'Based on a Book': 'novel adaptation',
+  Biography: 'biopic',
+  'Coming of Age': 'teen growing up',
+  'High School': 'teen school',
+  'Dark Comedy': 'black comedy',
+  Musical: 'songs singing',
+  Christmas: 'holiday xmas',
+};
+
 const SURPRISE_KEYWORD_IDS = new Set(SURPRISE_KEYWORD_GROUPS.flatMap((g) => g.items.map((k) => k.id)));
 
 const SURPRISE_DEFAULT_PREFS = {
@@ -941,7 +990,9 @@ function buildSurpriseGenrePicker(prefs) {
     items.forEach(({ key, label }) => {
       const option = document.createElement('label');
       option.className = 'genre-option';
-      option.dataset.search = `${label} ${title}`.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+      option.dataset.search = `${label} ${title} ${SURPRISE_GENRE_SYNONYMS[label] || ''}`
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ');
       const input = document.createElement('input');
       input.type = 'checkbox';
       input.checked = isSelected(key);
