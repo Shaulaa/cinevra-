@@ -35,6 +35,7 @@ CinevraCloud.boot( () => {
   loadWhenNear('genreChipRow', loadGenreChips);
 
   loadContinueWatchlistRow(); // dari localStorage, gak perlu ditunggu progress bar
+  loadComingUpFromWatchlist(); // jalan di background, tidak menghambat render awal
   loadRecentlyViewedRow();
   bindRecentlyViewedClear();
 
@@ -43,10 +44,11 @@ CinevraCloud.boot( () => {
   bindHeroAutoplayPause();
   bindHeroSwipe();
 
-  // render ulang row "Continue Your Watchlist" tiap kali ada perubahan
+  // render ulang row "Continue Your Watchlist" & "Coming Up" tiap kali ada perubahan
   // watchlist di halaman ini (klik wishlist di hero atau di row manapun)
   window.addEventListener('watchlist:change', () => {
     loadContinueWatchlistRow();
+    loadComingUpFromWatchlist();
   });
 });
 
@@ -514,6 +516,99 @@ function loadContinueWatchlistRow() {
     );
   });
   deferRowPosters(row);
+}
+
+/* =========================================================
+   COMING UP FROM YOUR WATCHLIST (countdown rilis & episode)
+   ========================================================= */
+
+let comingUpHomeToken = 0;
+
+async function loadComingUpFromWatchlist() {
+  const section = document.getElementById('comingUpHomeSection');
+  const row = document.getElementById('comingUpHomeRow');
+  if (!section || !row || typeof fetchUpcomingCountdowns !== 'function') return;
+
+  const list = getWatchlist();
+  if (list.length === 0) {
+    section.style.display = 'none';
+    row.innerHTML = '';
+    return;
+  }
+
+  const token = ++comingUpHomeToken;
+  try {
+    const entries = await fetchUpcomingCountdowns(list, { concurrency: 4 });
+    if (token !== comingUpHomeToken) return;
+
+    if (entries.length === 0) {
+      section.style.display = 'none';
+      row.innerHTML = '';
+      return;
+    }
+
+    section.style.display = 'block';
+    section.classList.add('is-visible');
+    row.innerHTML = '';
+
+    entries.slice(0, 8).forEach((entry) => {
+      const card = document.createElement('a');
+      card.className = 'coming-up-tile';
+      card.href = `detail.html?id=${entry.id}&type=${entry.type}`;
+
+      const poster = document.createElement('div');
+      poster.className = 'coming-up-tile__poster';
+      const posterUrl = entry.posterPath ? getImageUrl(entry.posterPath, 'posterTiny') : null;
+      if (posterUrl) {
+        const img = document.createElement('img');
+        img.src = posterUrl;
+        img.alt = '';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        attachImageFallback(img);
+        poster.appendChild(img);
+      } else {
+        poster.textContent = Array.from(entry.title || '?')[0];
+      }
+
+      const body = document.createElement('div');
+      body.className = 'coming-up-tile__body';
+
+      const badges = document.createElement('div');
+      badges.className = 'coming-up-tile__badges';
+
+      const countdown = document.createElement('span');
+      countdown.className = `coming-up-tile__countdown${entry.daysUntil <= 1 ? ' is-soon' : ''}`;
+      countdown.textContent = entry.countdownText;
+      badges.appendChild(countdown);
+
+      if (entry.episodeLabel) {
+        const ep = document.createElement('span');
+        ep.className = 'coming-up-tile__ep';
+        ep.textContent = entry.episodeLabel;
+        badges.appendChild(ep);
+      }
+
+      const title = document.createElement('h3');
+      title.className = 'coming-up-tile__title';
+      title.textContent = entry.title;
+
+      const date = document.createElement('p');
+      date.className = 'coming-up-tile__date';
+      const formattedDate = typeof formatReleaseDate === 'function' ? formatReleaseDate(entry.date) : entry.date;
+      date.textContent = entry.type === 'movie'
+        ? `Movie release \u00b7 ${formattedDate}`
+        : formattedDate;
+
+      body.append(badges, title, date);
+      card.append(poster, body);
+      row.appendChild(card);
+    });
+  } catch {
+    if (token !== comingUpHomeToken) return;
+    section.style.display = 'none';
+    row.innerHTML = '';
+  }
 }
 
 /* =========================================================

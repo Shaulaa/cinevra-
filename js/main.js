@@ -11,14 +11,8 @@
    supaya fungsi-fungsi di bawah bisa langsung dipakai.
    ========================================================= */
 
-const WATCHLIST_STORAGE_KEY = 'cinevra_watchlist';
-const RECENTLY_VIEWED_KEY = 'cinevra_recently_viewed';
-const RECENTLY_VIEWED_MAX = 15;
+
 const INFINITE_SCROLL_STORAGE_KEY = 'cinevra_infinite_scroll';
-const LISTS_STORAGE_KEY = 'cinevra_lists';
-const SURPRISE_PREFS_KEY = 'cinevra_surprise_prefs';
-const LIST_NAME_MAX_LENGTH = 40;
-const LISTS_MAX = 20;
 
 /* =========================================================
    NAVBAR
@@ -130,6 +124,92 @@ function initMobileSearchToggle() {
       }
     });
   }
+}
+
+/**
+ * Shortcut pencarian global: tekan '/' atau Ctrl+K / Cmd+K dari halaman
+ * mana aja buat langsung fokus ke kotak search di navbar.
+ */
+function initSearchShortcut() {
+  const form = document.querySelector('.navbar__search');
+  const input = form && form.querySelector('input');
+  if (!form || !input) return;
+
+  input.setAttribute('aria-keyshortcuts', '/ Control+K');
+
+  // pasang petunjuk <kbd>/</kbd> halus di sisi kanan kotak search desktop
+  if (!form.querySelector('.navbar__search-kbd')) {
+    const kbd = document.createElement('kbd');
+    kbd.className = 'navbar__search-kbd';
+    kbd.setAttribute('aria-hidden', 'true');
+    kbd.textContent = '/';
+    const closeBtn = form.querySelector('.navbar__search-close');
+    if (closeBtn && closeBtn.parentNode === form) {
+      form.insertBefore(kbd, closeBtn);
+    } else {
+      form.appendChild(kbd);
+    }
+  }
+
+  const syncHasValue = () => {
+    form.classList.toggle('has-value', Boolean(input.value));
+  };
+  syncHasValue();
+  input.addEventListener('input', syncHasValue);
+
+  const isEditableElement = (el) => {
+    if (!el || typeof el !== 'object') return false;
+    const tag = typeof el.tagName === 'string' ? el.tagName.toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (el.isContentEditable) return true;
+    if (typeof el.getAttribute === 'function' && el.getAttribute('contenteditable') === 'true') return true;
+    if (typeof el.closest === 'function' && el.closest('[contenteditable="true"]')) return true;
+    return false;
+  };
+
+  document.addEventListener('keydown', (event) => {
+    const isSlash = event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey;
+    const isCmdK =
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      typeof event.key === 'string' &&
+      event.key.toLowerCase() === 'k';
+
+    if (!isSlash && !isCmdK) return;
+    if (isEditableElement(event.target) || isEditableElement(document.activeElement)) return;
+    if (document.querySelector('dialog[open]')) return;
+
+    event.preventDefault();
+
+    if (typeof closeActiveCardMenu === 'function') {
+      closeActiveCardMenu();
+    }
+
+    const navbar = document.querySelector('.navbar');
+    if (navbar) navbar.classList.remove('navbar--hidden');
+
+    const mobileBtn = document.querySelector('.navbar__mobile-search-btn') || document.getElementById('mobileSearchBtn');
+    const isMobile = Boolean(
+      mobileBtn &&
+      typeof getComputedStyle === 'function' &&
+      getComputedStyle(mobileBtn).display !== 'none'
+    );
+
+    if (isMobile) {
+      if (!form.classList.contains('is-mobile-open')) {
+        closeMobileMenu();
+        form.classList.add('is-mobile-open');
+        updateNavBackdrop();
+      }
+      input.focus();
+      return;
+    }
+
+    input.focus();
+    if (input.value && typeof input.select === 'function') {
+      input.select();
+    }
+  });
 }
 
 /**
@@ -331,60 +411,6 @@ function buildSearchResultRow(item) {
   return row;
 }
 
-/* =========================================================
-   DIALOG (dasar buat Surprise Me dan Add to List)
-   Pakai elemen <dialog> bawaan browser, jadi fokus otomatis
-   terkunci di dalam dialog dan tombol Escape langsung nutup.
-   ========================================================= */
-
-/**
- * Membuat <dialog> kosong yang sudah dipasang ke body. Klik di area
- * gelap (backdrop) menutup dialog, dan elemennya dibuang dari DOM
- * begitu ditutup supaya gak numpuk.
- */
-function createDialog(extraClass = '') {
-  const dialog = document.createElement('dialog');
-  dialog.className = `dialog ${extraClass}`.trim();
-
-  dialog.addEventListener('click', (event) => {
-    if (event.target === dialog) dialog.close();
-  });
-  dialog.addEventListener('close', () => dialog.remove());
-
-  document.body.appendChild(dialog);
-  return dialog;
-}
-
-function buildDialogHeader(titleText, subtitleText) {
-  const header = document.createElement('div');
-  header.className = 'dialog__header';
-
-  const title = document.createElement('h2');
-  title.className = 'dialog__title';
-  title.textContent = titleText;
-  header.appendChild(title);
-
-  if (subtitleText) {
-    const subtitle = document.createElement('p');
-    subtitle.className = 'dialog__subtitle';
-    subtitle.textContent = subtitleText;
-    header.appendChild(subtitle);
-  }
-
-  return header;
-}
-
-// tombol X di pojok kanan atas dialog
-function buildDialogCloseButton(dialog) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'dialog__close';
-  btn.setAttribute('aria-label', 'Close');
-  btn.innerHTML =
-    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
-  btn.addEventListener('click', () => dialog.close());
-  return btn;
-}
 
 /* =========================================================
    PROVIDER STREAMING (dipakai halaman detail dan kartu Surprise Me)
@@ -445,1874 +471,6 @@ function buildProviderWatchUrl(provider, title, fallbackLink) {
   return fallbackLink || null;
 }
 
-/* =========================================================
-   SURPRISE ME
-   Tombol di navbar, ada di semua halaman. Kalau diklik, muncul dialog
-   buat milih selera (film/TV, genre, durasi maksimal, rating minimum,
-   dan apakah judul yang sudah ditonton dikecualikan). Hasilnya dipilih
-   acak dari TMDB Discover sesuai pilihan itu. Pilihan terakhir disimpan
-   di localStorage supaya gak perlu diisi ulang tiap kali.
-   ========================================================= */
-
-const SURPRISE_MAX_PAGE = 15; // acak dari 15 halaman teratas, sekitar 300 judul paling populer yang cocok
-const SURPRISE_MAX_ATTEMPTS = 3;
-
-const SURPRISE_TYPES = [
-  { value: 'both', label: 'Both' },
-  { value: 'movie', label: 'Movies' },
-  { value: 'tv', label: 'TV Shows' },
-];
-
-// value-nya durasi maksimal dalam menit, kosong artinya bebas
-const SURPRISE_DURATIONS = [
-  { value: '', label: 'Any length' },
-  { value: '90', label: 'Up to 90 min' },
-  { value: '120', label: 'Up to 2 hours' },
-  { value: '150', label: 'Up to 2.5 hours' },
-];
-
-const SURPRISE_RATINGS = [
-  { value: '', label: 'Any rating' },
-  { value: '6', label: '6 and up' },
-  { value: '7', label: '7 and up' },
-  { value: '8', label: '8 and up' },
-];
-
-// genre TV di TMDB sebagian digabung (misal "Action & Adventure"), jadi nama
-// genre film dipetakan dulu. Genre tanpa padanan (Horror, Romance, dst) memang
-// gak ada di TV, jadi dilewati.
-const SURPRISE_TV_GENRE_ALIASES = {
-  Action: 'Action & Adventure',
-  Adventure: 'Action & Adventure',
-  'Science Fiction': 'Sci-Fi & Fantasy',
-  Fantasy: 'Sci-Fi & Fantasy',
-  War: 'War & Politics',
-};
-
-// genre khusus TV yang gak ditampilkan karena jarang dicari buat "mau nonton apa"
-const SURPRISE_TV_GENRE_SKIP = ['News', 'Talk'];
-
-// Genre TMDB cuma belasan, jadi ditambah subgenre dari keyword TMDB. ID-nya sudah
-// dicek ke /search/keyword dan semuanya punya cukup banyak judul populer
-// (vote_count >= 200) di film maupun TV.
-const SURPRISE_KEYWORD_GROUPS = [
-  {
-    label: 'Action & thrills',
-    items: [
-      { id: 9715, name: 'Superhero' },
-      { id: 779, name: 'Martial Arts' },
-      { id: 10051, name: 'Heist' },
-      { id: 470, name: 'Spy' },
-      { id: 9748, name: 'Revenge' },
-      { id: 10714, name: 'Serial Killer' },
-      { id: 12565, name: 'Psychological Thriller' },
-      { id: 10410, name: 'Conspiracy' },
-      { id: 703, name: 'Detective' },
-      { id: 3149, name: 'Gangster' },
-    ],
-  },
-  {
-    label: 'Sci-fi & fantasy',
-    items: [
-      { id: 4379, name: 'Time Travel' },
-      { id: 9882, name: 'Space' },
-      { id: 9951, name: 'Alien' },
-      { id: 4565, name: 'Dystopia' },
-      { id: 4458, name: 'Post-Apocalyptic' },
-      { id: 12190, name: 'Cyberpunk' },
-      { id: 310, name: 'Artificial Intelligence' },
-      { id: 14544, name: 'Robot' },
-      { id: 2343, name: 'Magic' },
-      { id: 12554, name: 'Dragon' },
-    ],
-  },
-  {
-    label: 'Spooky',
-    items: [
-      { id: 12377, name: 'Zombie' },
-      { id: 3133, name: 'Vampire' },
-      { id: 162846, name: 'Ghost' },
-      { id: 6152, name: 'Supernatural' },
-      { id: 12339, name: 'Slasher' },
-      { id: 163053, name: 'Found Footage' },
-      { id: 3358, name: 'Haunted House' },
-      { id: 1299, name: 'Monster' },
-      { id: 616, name: 'Witch' },
-    ],
-  },
-  {
-    label: 'Story & mood',
-    items: [
-      { id: 210024, name: 'Anime' },
-      { id: 9672, name: 'Based on a True Story' },
-      { id: 9717, name: 'Based on a Comic' },
-      { id: 818, name: 'Based on a Book' },
-      { id: 5565, name: 'Biography' },
-      { id: 10683, name: 'Coming of Age' },
-      { id: 6270, name: 'High School' },
-      { id: 6054, name: 'Friendship' },
-      { id: 10123, name: 'Dark Comedy' },
-      { id: 8201, name: 'Satire' },
-      { id: 4344, name: 'Musical' },
-      { id: 7312, name: 'Road Trip' },
-      { id: 10349, name: 'Survival' },
-      { id: 207317, name: 'Christmas' },
-    ],
-  },
-];
-
-// kata lain yang sering dipakai orang buat cari genre, ikut dicocokkan di kotak cari
-const SURPRISE_GENRE_SYNONYMS = {
-  Action: 'fight explosive',
-  Animation: 'cartoon animated',
-  Comedy: 'funny humor humour romcom laugh',
-  Crime: 'gangster mafia heist',
-  Documentary: 'doc docs real',
-  Family: 'kids children',
-  Fantasy: 'magic',
-  History: 'historical period',
-  Horror: 'scary spooky creepy',
-  Kids: 'children cartoon',
-  Music: 'concert band',
-  Mystery: 'whodunit detective',
-  Reality: 'reality tv',
-  Romance: 'romantic love romcom',
-  'Science Fiction': 'sci fi scifi',
-  Soap: 'soap opera telenovela',
-  Thriller: 'suspense',
-  War: 'military',
-  Western: 'cowboy',
-  Superhero: 'marvel dc comic heroes',
-  'Martial Arts': 'kung fu fighting',
-  Heist: 'robbery',
-  Spy: 'espionage secret agent',
-  'Serial Killer': 'murder',
-  'Psychological Thriller': 'mind twist',
-  Gangster: 'mafia mob',
-  'Time Travel': 'time loop',
-  Space: 'astronaut',
-  Alien: 'ufo',
-  'Post-Apocalyptic': 'apocalypse end of the world',
-  'Artificial Intelligence': 'ai',
-  Zombie: 'undead',
-  Ghost: 'haunted',
-  Supernatural: 'paranormal',
-  Monster: 'creature',
-  Anime: 'japanese manga',
-  'Based on a True Story': 'real biopic',
-  'Based on a Comic': 'superhero manga',
-  'Based on a Book': 'novel adaptation',
-  Biography: 'biopic',
-  'Coming of Age': 'teen growing up',
-  'High School': 'teen school',
-  'Dark Comedy': 'black comedy',
-  Musical: 'songs singing',
-  Christmas: 'holiday xmas',
-};
-
-const SURPRISE_KEYWORD_IDS = new Set(SURPRISE_KEYWORD_GROUPS.flatMap((g) => g.items.map((k) => k.id)));
-
-const SURPRISE_DEFAULT_PREFS = {
-  type: 'both',
-  genres: [],
-  keywords: [],
-  maxRuntime: '',
-  minRating: '',
-  skipWatched: true,
-};
-
-// preset suasana sekali klik. Tiap preset cuma mengisi filter yang sudah ada,
-// jadi user tetap bisa lihat dan ubah hasilnya lewat "Change filters".
-const SURPRISE_MOODS = [
-  {
-    label: 'Date night',
-    description: 'Romance or comedy movies, under 2.5 hours',
-    prefs: { type: 'movie', genres: ['Romance', 'Comedy'], keywords: [], maxRuntime: '150', minRating: '6' },
-  },
-  {
-    label: 'Something short',
-    description: 'Movies up to 90 minutes',
-    prefs: { type: 'movie', genres: [], keywords: [], maxRuntime: '90', minRating: '6' },
-  },
-  {
-    label: 'Family night',
-    description: 'Family and animation picks for all ages',
-    prefs: { type: 'both', genres: ['Family', 'Animation'], keywords: [], maxRuntime: '', minRating: '6' },
-  },
-  {
-    label: 'Mind-bending',
-    description: 'Mysteries, time travel and psychological thrillers',
-    prefs: { type: 'both', genres: ['Mystery'], keywords: [4379, 12565, 10410], maxRuntime: '', minRating: '7' },
-  },
-  {
-    label: 'Scary night',
-    description: 'Horror, zombies, ghosts and the supernatural',
-    prefs: { type: 'both', genres: ['Horror'], keywords: [12377, 162846, 6152], maxRuntime: '', minRating: '6' },
-  },
-  {
-    label: 'Binge-worthy',
-    description: 'TV shows rated 8 and up',
-    prefs: { type: 'tv', genres: [], keywords: [], maxRuntime: '', minRating: '8' },
-  },
-];
-
-function loadSurprisePrefs() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(SURPRISE_PREFS_KEY));
-    if (!saved || typeof saved !== 'object') return { ...SURPRISE_DEFAULT_PREFS };
-    const isOption = (list, value) => list.some((o) => o.value === value);
-    return {
-      type: isOption(SURPRISE_TYPES, saved.type) ? saved.type : 'both',
-      genres: Array.isArray(saved.genres) ? saved.genres.filter((g) => typeof g === 'string') : [],
-      keywords: Array.isArray(saved.keywords) ? saved.keywords.filter((id) => SURPRISE_KEYWORD_IDS.has(id)) : [],
-      maxRuntime: isOption(SURPRISE_DURATIONS, saved.maxRuntime) ? saved.maxRuntime : '',
-      minRating: isOption(SURPRISE_RATINGS, saved.minRating) ? saved.minRating : '',
-      skipWatched: saved.skipWatched !== false,
-    };
-  } catch (error) {
-    return { ...SURPRISE_DEFAULT_PREFS };
-  }
-}
-
-function saveSurprisePrefs(prefs) {
-  try {
-    localStorage.setItem(SURPRISE_PREFS_KEY, JSON.stringify(prefs));
-  } catch (error) {
-    // storage penuh atau diblokir, pilihan gak tersimpan tapi fitur tetap jalan
-  }
-}
-
-/**
- * Ubah nama genre yang dipilih user jadi id genre TMDB buat satu tipe.
- */
-function resolveSurpriseGenreIds(type, names, genreList) {
-  const ids = new Set();
-  names.forEach((name) => {
-    const target = type === 'tv' ? SURPRISE_TV_GENRE_ALIASES[name] || name : name;
-    const genre = genreList.find((g) => g.name === target);
-    if (genre) ids.add(genre.id);
-  });
-  return [...ids];
-}
-
-function randomInt(max) {
-  return Math.floor(Math.random() * max);
-}
-
-/**
- * Pilih satu judul acak dari satu tipe (movie atau tv) sesuai filter.
- * Return null kalau gak ada yang cocok.
- */
-async function pickSurpriseFromType(type, match, prefs, skipKeys) {
-  const filters = { ...match, maxRuntime: prefs.maxRuntime, minRating: prefs.minRating };
-  const triedPages = new Set();
-  let page = randomInt(SURPRISE_MAX_PAGE) + 1;
-
-  for (let attempt = 0; attempt < SURPRISE_MAX_ATTEMPTS; attempt += 1) {
-    triedPages.add(page);
-    const data = await fetchDiscoverForSurprise(type, { ...filters, page });
-    if (!data.total_results) return null; // filter-nya terlalu ketat, gak ada yang cocok sama sekali
-
-    const candidates = (data.results || []).filter((r) => r.poster_path && !skipKeys.has(`${type}:${r.id}`));
-    if (candidates.length > 0) {
-      const r = candidates[randomInt(candidates.length)];
-      return {
-        id: r.id,
-        type,
-        title: type === 'movie' ? r.title : r.name,
-        posterPath: r.poster_path,
-        backdropPath: r.backdrop_path || '',
-        genreIds: Array.isArray(r.genre_ids) ? r.genre_ids : [],
-        rating: r.vote_average,
-        year: formatYear(type === 'movie' ? r.release_date : r.first_air_date),
-        overview: r.overview || '',
-      };
-    }
-
-    // halaman ini kosong (atau semuanya sudah pernah muncul), coba halaman lain yang belum dicoba
-    const totalPages = Math.min(data.total_pages || 0, SURPRISE_MAX_PAGE);
-    const untried = [];
-    for (let p = 1; p <= totalPages; p += 1) if (!triedPages.has(p)) untried.push(p);
-    if (untried.length === 0) return null;
-    page = untried[randomInt(untried.length)];
-  }
-  return null;
-}
-
-/**
- * Pilih judul acak sesuai selera. Kalau tipenya "Both", urutan film/TV
- * diacak, dan kalau satu tipe kosong, tipe satunya dicoba.
- */
-async function pickSurprise(prefs, genreData, seenKeys) {
-  const skipKeys = new Set(seenKeys);
-  if (prefs.skipWatched) {
-    getWatchlist().forEach((item) => {
-      if (item.watched) skipKeys.add(`${item.type}:${item.id}`);
-    });
-  }
-
-  const types = prefs.type === 'both' ? (Math.random() < 0.5 ? ['movie', 'tv'] : ['tv', 'movie']) : [prefs.type];
-
-  for (const type of types) {
-    // TMDB menggabungkan with_genres dan with_keywords pakai AND, padahal di sini
-    // cukup cocok salah satu pilihan. Jadi genre dan subgenre dicoba terpisah,
-    // urutannya diacak sebanding jumlah pilihan masing-masing.
-    const matches = [];
-    if (prefs.genres.length > 0) {
-      const genreIds = resolveSurpriseGenreIds(type, prefs.genres, genreData[type]);
-      if (genreIds.length > 0) matches.push({ genreIds, weight: prefs.genres.length });
-    }
-    if (prefs.keywords.length > 0) {
-      matches.push({ keywordIds: prefs.keywords, weight: prefs.keywords.length });
-    }
-
-    const hasSelection = prefs.genres.length > 0 || prefs.keywords.length > 0;
-    if (hasSelection && matches.length === 0) continue; // pilihan genre gak ada di tipe ini
-    if (!hasSelection) matches.push({ weight: 1 });
-
-    if (matches.length === 2) {
-      const total = matches[0].weight + matches[1].weight;
-      if (Math.random() * total >= matches[0].weight) matches.reverse();
-    }
-
-    for (const { weight, ...match } of matches) {
-      const pick = await pickSurpriseFromType(type, match, prefs, skipKeys);
-      if (pick) return pick;
-    }
-  }
-  return null;
-}
-
-function initSurpriseMeButton() {
-  const btn = document.getElementById('surpriseMeBtn');
-  if (!btn) return;
-  btn.addEventListener('click', () => openSurpriseDialog());
-}
-
-function buildSurpriseSelect(options, value, label, onChange) {
-  const select = document.createElement('select');
-  select.className = 'dialog__input';
-  select.setAttribute('aria-label', label);
-  options.forEach((opt) => {
-    const option = document.createElement('option');
-    option.value = opt.value;
-    option.textContent = opt.label;
-    select.appendChild(option);
-  });
-  select.value = value;
-  select.addEventListener('change', () => onChange(select.value));
-  return select;
-}
-
-function buildSurpriseField(labelText, control, hintText) {
-  const field = document.createElement('div');
-  field.className = 'dialog__field';
-  const label = document.createElement('span');
-  label.className = 'dialog__label';
-  label.textContent = labelText;
-  field.appendChild(label);
-  field.appendChild(control);
-  if (hintText) {
-    const hint = document.createElement('p');
-    hint.className = 'dialog__hint';
-    hint.textContent = hintText;
-    field.appendChild(hint);
-  }
-  return field;
-}
-
-/**
- * Pemilih genre bentuk dropdown: tombol ringkasan, tag pilihan yang bisa
- * dihapus satu-satu, dan panel berisi kotak cari + daftar genre per kelompok.
- * Panelnya membuka di dalam alur form (bukan melayang) supaya gak kepotong
- * scroll dialog dan tetap enak di layar HP.
- *
- * Pilihan disimpan langsung ke prefs.genres (nama genre TMDB) dan
- * prefs.keywords (id keyword TMDB).
- */
-function buildSurpriseGenrePicker(prefs) {
-  const root = document.createElement('div');
-  root.className = 'genre-picker';
-
-  const trigger = document.createElement('button');
-  trigger.type = 'button';
-  trigger.className = 'genre-picker__trigger';
-  trigger.id = 'surpriseGenreTrigger';
-  trigger.setAttribute('aria-expanded', 'false');
-  trigger.setAttribute('aria-controls', 'surpriseGenrePanel');
-  const summary = document.createElement('span');
-  summary.className = 'genre-picker__summary';
-  trigger.appendChild(summary);
-  trigger.insertAdjacentHTML(
-    'beforeend',
-    '<svg class="genre-picker__chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>'
-  );
-
-  const tags = document.createElement('ul');
-  tags.className = 'genre-picker__tags';
-  tags.setAttribute('aria-label', 'Selected genres');
-
-  const panel = document.createElement('div');
-  panel.className = 'genre-picker__panel';
-  panel.id = 'surpriseGenrePanel';
-  panel.hidden = true;
-
-  const search = document.createElement('input');
-  search.type = 'search';
-  search.className = 'dialog__input genre-picker__search';
-  search.placeholder = 'Search, e.g. anime, heist';
-  search.setAttribute('aria-label', 'Search genres');
-  search.autocomplete = 'off';
-
-  const list = document.createElement('div');
-  list.className = 'genre-picker__list';
-  list.textContent = 'Loading genres...';
-
-  const empty = document.createElement('p');
-  empty.className = 'genre-picker__empty';
-  empty.hidden = true;
-
-  const actions = document.createElement('div');
-  actions.className = 'genre-picker__actions';
-  const clearBtn = document.createElement('button');
-  clearBtn.type = 'button';
-  clearBtn.className = 'dialog__link-btn';
-  clearBtn.textContent = 'Clear all';
-  const doneBtn = document.createElement('button');
-  doneBtn.type = 'button';
-  doneBtn.className = 'btn btn--primary genre-picker__done';
-  doneBtn.textContent = 'Done';
-  actions.append(clearBtn, doneBtn);
-
-  panel.append(search, list, empty, actions);
-  root.append(trigger, tags, panel);
-
-  // key -> { input, label (nama tampilan), option (elemen baris) }
-  // key-nya "g:Comedy" buat genre TMDB, "k:210024" buat keyword
-  const options = new Map();
-  let genreData = { movie: [], tv: [] };
-
-  const isSelected = (key) =>
-    key.startsWith('g:') ? prefs.genres.includes(key.slice(2)) : prefs.keywords.includes(Number(key.slice(2)));
-
-  function setSelected(key, selected) {
-    if (key.startsWith('g:')) {
-      const name = key.slice(2);
-      prefs.genres = prefs.genres.filter((g) => g !== name);
-      if (selected) prefs.genres.push(name);
-    } else {
-      const id = Number(key.slice(2));
-      prefs.keywords = prefs.keywords.filter((k) => k !== id);
-      if (selected) prefs.keywords.push(id);
-    }
-  }
-
-  function selectedKeys() {
-    return [...prefs.genres.map((g) => `g:${g}`), ...prefs.keywords.map((k) => `k:${k}`)].filter((key) =>
-      options.has(key)
-    );
-  }
-
-  function renderSelection() {
-    const keys = selectedKeys();
-    const labels = keys.map((key) => options.get(key).label);
-
-    summary.textContent = '';
-    if (labels.length === 0) {
-      summary.textContent = 'Any genre';
-      summary.classList.add('is-placeholder');
-    } else {
-      summary.classList.remove('is-placeholder');
-      const text = document.createElement('span');
-      text.className = 'genre-picker__summary-text';
-      text.textContent = labels.join(', ');
-      const count = document.createElement('span');
-      count.className = 'genre-picker__count';
-      count.textContent = labels.length;
-      summary.append(text, count);
-    }
-    trigger.setAttribute(
-      'aria-label',
-      labels.length > 0 ? `Genre: ${labels.join(', ')}. Change genres` : 'Genre: any genre. Choose genres'
-    );
-
-    tags.textContent = '';
-    keys.forEach((key) => {
-      const li = document.createElement('li');
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'genre-picker__tag';
-      remove.setAttribute('aria-label', `Remove ${options.get(key).label}`);
-      remove.textContent = options.get(key).label;
-      remove.insertAdjacentHTML(
-        'beforeend',
-        '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>'
-      );
-      remove.addEventListener('click', () => {
-        setSelected(key, false);
-        options.get(key).input.checked = false;
-        renderSelection();
-        trigger.focus();
-      });
-      li.appendChild(remove);
-      tags.appendChild(li);
-    });
-    tags.hidden = keys.length === 0;
-    clearBtn.hidden = keys.length === 0;
-  }
-
-  // sembunyikan baris yang gak cocok sama pencarian atau gak tersedia di tipe terpilih
-  function applyFilter() {
-    const query = search.value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-    let visibleCount = 0;
-    list.querySelectorAll('.genre-picker__group').forEach((group) => {
-      let groupVisible = 0;
-      group.querySelectorAll('.genre-option').forEach((option) => {
-        // cocok kalau ada kata (di nama genre atau nama kelompoknya) yang diawali teks pencarian
-        const show = !option.dataset.unavailable && (!query || ` ${option.dataset.search}`.includes(` ${query}`));
-        option.hidden = !show;
-        if (show) groupVisible += 1;
-      });
-      group.hidden = groupVisible === 0;
-      visibleCount += groupVisible;
-    });
-    empty.hidden = visibleCount > 0 || options.size === 0;
-    empty.textContent = `No genre matches "${search.value.trim()}".`;
-  }
-
-  function buildGroup(title, items) {
-    const group = document.createElement('fieldset');
-    group.className = 'genre-picker__group';
-    const legend = document.createElement('legend');
-    legend.textContent = title;
-    const grid = document.createElement('div');
-    grid.className = 'genre-picker__grid';
-    items.forEach(({ key, label }) => {
-      const option = document.createElement('label');
-      option.className = 'genre-option';
-      option.dataset.search = `${label} ${title} ${SURPRISE_GENRE_SYNONYMS[label] || ''}`
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, ' ');
-      const input = document.createElement('input');
-      input.type = 'checkbox';
-      input.checked = isSelected(key);
-      input.addEventListener('change', () => {
-        setSelected(key, input.checked);
-        renderSelection();
-      });
-      const text = document.createElement('span');
-      text.textContent = label;
-      option.append(input, text);
-      grid.appendChild(option);
-      options.set(key, { input, label, option });
-    });
-    group.append(legend, grid);
-    return group;
-  }
-
-  function open() {
-    panel.hidden = false;
-    trigger.setAttribute('aria-expanded', 'true');
-    root.classList.add('is-open');
-    search.focus();
-  }
-
-  function close({ focusTrigger = true } = {}) {
-    if (panel.hidden) return;
-    panel.hidden = true;
-    trigger.setAttribute('aria-expanded', 'false');
-    root.classList.remove('is-open');
-    search.value = '';
-    applyFilter();
-    if (focusTrigger) trigger.focus();
-  }
-
-  trigger.addEventListener('click', () => (panel.hidden ? open() : close()));
-  doneBtn.addEventListener('click', () => close());
-  search.addEventListener('input', applyFilter);
-  // Enter di kotak cari jangan sampai submit form
-  search.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') event.preventDefault();
-  });
-  // Escape nutup panel dulu, bukan langsung nutup dialog
-  root.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !panel.hidden) {
-      event.preventDefault();
-      event.stopPropagation();
-      close();
-    }
-  });
-  clearBtn.addEventListener('click', () => {
-    prefs.genres = [];
-    prefs.keywords = [];
-    options.forEach(({ input }) => {
-      input.checked = false;
-    });
-    renderSelection();
-  });
-
-  renderSelection();
-
-  return {
-    element: root,
-    close,
-
-    setGenreData(data) {
-      genreData = data;
-      // gabungan genre film + genre yang cuma ada di TV (Reality, Kids, dst).
-      // Genre TV gabungan ("Action & Adventure") sudah terwakili nama genre film-nya.
-      const aliasTargets = new Set(Object.values(SURPRISE_TV_GENRE_ALIASES));
-      const movieNames = data.movie.map((g) => g.name).filter((name) => name !== 'TV Movie');
-      const tvOnlyNames = data.tv
-        .map((g) => g.name)
-        .filter((name) => !aliasTargets.has(name) && !movieNames.includes(name) && !SURPRISE_TV_GENRE_SKIP.includes(name));
-      const names = [...movieNames, ...tvOnlyNames].sort((a, b) => a.localeCompare(b));
-
-      list.textContent = '';
-      if (names.length > 0) {
-        prefs.genres = prefs.genres.filter((name) => names.includes(name));
-        list.appendChild(buildGroup('Main genres', names.map((name) => ({ key: `g:${name}`, label: name }))));
-      } else {
-        prefs.genres = [];
-      }
-      SURPRISE_KEYWORD_GROUPS.forEach((group) => {
-        list.appendChild(buildGroup(group.label, group.items.map((k) => ({ key: `k:${k.id}`, label: k.name }))));
-      });
-      this.refresh();
-    },
-
-    // dipanggil saat tipe (Both / Movies / TV Shows) berubah
-    refresh() {
-      options.forEach(({ input, option }, key) => {
-        if (!key.startsWith('g:')) return;
-        const name = key.slice(2);
-        const available =
-          prefs.type === 'both' || resolveSurpriseGenreIds(prefs.type, [name], genreData[prefs.type]).length > 0;
-        if (available) delete option.dataset.unavailable;
-        else option.dataset.unavailable = 'true';
-        if (!available && input.checked) {
-          input.checked = false;
-          setSelected(key, false);
-        }
-      });
-      applyFilter();
-      renderSelection();
-    },
-
-    reset() {
-      options.forEach(({ input }) => {
-        input.checked = false;
-      });
-      close({ focusTrigger: false });
-      this.refresh();
-    },
-
-    // centang ulang semua opsi sesuai prefs (dipakai preset suasana)
-    syncFromPrefs() {
-      options.forEach(({ input }, key) => {
-        input.checked = isSelected(key);
-      });
-      close({ focusTrigger: false });
-      this.refresh();
-    },
-  };
-}
-
-function openSurpriseDialog() {
-  if (document.querySelector('.dialog--surprise')) return; // cegah dialog dobel
-
-  const prefs = loadSurprisePrefs();
-  const seenKeys = new Set(); // judul yang sudah muncul, biar "Try another" gak ngulang
-  let genreData = { movie: [], tv: [] };
-
-  const dialog = createDialog('dialog--surprise');
-
-  // ---------- tampilan 1, form selera ----------
-  const form = document.createElement('form');
-  form.className = 'dialog__body';
-  form.noValidate = true;
-  form.appendChild(buildDialogHeader('Surprise Me', 'Tell us what you are in the mood for and we will pick something.'));
-
-  // preset suasana: sekali klik langsung isi filter lalu memilih judul
-  const moods = document.createElement('div');
-  moods.className = 'surprise-moods';
-  SURPRISE_MOODS.forEach((mood) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'surprise-mood';
-    btn.textContent = mood.label;
-    btn.title = mood.description;
-    btn.setAttribute('aria-label', `${mood.label}: ${mood.description}`);
-    btn.addEventListener('click', () => applyMood(mood));
-    moods.appendChild(btn);
-  });
-  form.appendChild(buildSurpriseField('Quick moods', moods));
-
-  const orDivider = document.createElement('p');
-  orDivider.className = 'surprise-divider';
-  orDivider.textContent = 'or set your own';
-  form.appendChild(orDivider);
-
-  // tipe, radio yang disembunyikan dan dibungkus label (gaya .segmented)
-  const segmented = document.createElement('div');
-  segmented.className = 'segmented';
-  segmented.setAttribute('role', 'radiogroup');
-  segmented.setAttribute('aria-label', 'Movies or TV shows');
-  SURPRISE_TYPES.forEach((opt) => {
-    const label = document.createElement('label');
-    label.className = 'segmented__option';
-    const radio = document.createElement('input');
-    radio.type = 'radio';
-    radio.name = 'surpriseType';
-    radio.value = opt.value;
-    radio.checked = prefs.type === opt.value;
-    radio.addEventListener('change', () => {
-      prefs.type = opt.value;
-      genrePicker.refresh();
-    });
-    label.appendChild(radio);
-    label.appendChild(document.createTextNode(opt.label));
-    segmented.appendChild(label);
-  });
-  form.appendChild(buildSurpriseField('Type', segmented));
-
-  const genrePicker = buildSurpriseGenrePicker(prefs);
-  form.appendChild(
-    buildSurpriseField('Genre', genrePicker.element, 'Pick as many as you like, a title only needs to match one.')
-  );
-
-  const durationSelect = buildSurpriseSelect(SURPRISE_DURATIONS, prefs.maxRuntime, 'Duration', (v) => {
-    prefs.maxRuntime = v;
-  });
-  const ratingSelect = buildSurpriseSelect(SURPRISE_RATINGS, prefs.minRating, 'Minimum rating', (v) => {
-    prefs.minRating = v;
-  });
-  const row = document.createElement('div');
-  row.className = 'dialog__row';
-  row.appendChild(buildSurpriseField('Duration', durationSelect));
-  row.appendChild(buildSurpriseField('Minimum rating', ratingSelect));
-  form.appendChild(row);
-  const durationHint = document.createElement('p');
-  durationHint.className = 'dialog__hint';
-  durationHint.textContent = 'For TV shows the duration is the length of one episode.';
-  form.appendChild(durationHint);
-
-  const skipLabel = document.createElement('label');
-  skipLabel.className = 'check';
-  const skipInput = document.createElement('input');
-  skipInput.type = 'checkbox';
-  skipInput.checked = prefs.skipWatched;
-  skipInput.addEventListener('change', () => {
-    prefs.skipWatched = skipInput.checked;
-  });
-  skipLabel.appendChild(skipInput);
-  skipLabel.appendChild(document.createTextNode('Skip titles I already marked as watched'));
-  form.appendChild(skipLabel);
-
-  const messageEl = document.createElement('p');
-  messageEl.className = 'dialog__error';
-  messageEl.setAttribute('role', 'alert');
-  messageEl.hidden = true;
-  form.appendChild(messageEl);
-
-  const footer = document.createElement('div');
-  footer.className = 'dialog__footer';
-
-  const resetBtn = document.createElement('button');
-  resetBtn.type = 'button';
-  resetBtn.className = 'btn btn--ghost';
-  resetBtn.textContent = 'Reset';
-
-  const submitBtn = document.createElement('button');
-  submitBtn.type = 'submit';
-  submitBtn.className = 'btn btn--primary';
-  submitBtn.textContent = 'Surprise me';
-
-  footer.appendChild(resetBtn);
-  footer.appendChild(submitBtn);
-  form.appendChild(footer);
-
-  // ---------- tampilan 2, hasil ----------
-  const resultView = document.createElement('div');
-  resultView.className = 'dialog__body surprise-result';
-  resultView.hidden = true;
-
-  dialog.appendChild(form);
-  dialog.appendChild(resultView);
-  dialog.appendChild(buildDialogCloseButton(dialog)); // ditaruh terakhir supaya fokus awal tetap di form
-  dialog.showModal();
-
-  // ---------- genre ----------
-  // disimpan supaya pemilihan (misal dari preset) menunggu daftar genre siap
-  const genresReady = Promise.allSettled([fetchMovieGenres(), fetchTVGenres()]).then(([movieRes, tvRes]) => {
-    genreData = {
-      movie: movieRes.status === 'fulfilled' ? movieRes.value.genres || [] : [],
-      tv: tvRes.status === 'fulfilled' ? tvRes.value.genres || [] : [],
-    };
-    genrePicker.setGenreData(genreData);
-  });
-
-  resetBtn.addEventListener('click', () => {
-    Object.assign(prefs, SURPRISE_DEFAULT_PREFS, { genres: [], keywords: [] });
-    segmented.querySelectorAll('input').forEach((radio) => {
-      radio.checked = radio.value === prefs.type;
-    });
-    genrePicker.reset();
-    durationSelect.value = prefs.maxRuntime;
-    ratingSelect.value = prefs.minRating;
-    skipInput.checked = prefs.skipWatched;
-    showMessage('');
-  });
-
-  function applyMood(mood) {
-    Object.assign(prefs, mood.prefs, {
-      genres: [...mood.prefs.genres],
-      keywords: [...mood.prefs.keywords],
-    });
-    segmented.querySelectorAll('input').forEach((radio) => {
-      radio.checked = radio.value === prefs.type;
-    });
-    durationSelect.value = prefs.maxRuntime;
-    ratingSelect.value = prefs.minRating;
-    genrePicker.syncFromPrefs();
-    form.requestSubmit();
-  }
-
-  // ---------- aksi ----------
-  function showMessage(text) {
-    messageEl.textContent = text;
-    messageEl.hidden = !text;
-  }
-
-  // return judul yang terpilih, atau null kalau gagal (pesannya sudah ditampilkan)
-  let picking = false;
-
-  async function runPick() {
-    if (picking) return null;
-    picking = true;
-    showMessage('');
-    submitBtn.disabled = true;
-    submitBtn.classList.add('is-loading');
-    submitBtn.textContent = 'Picking...';
-    saveSurprisePrefs(prefs);
-
-    try {
-      await genresReady;
-      const pick = await pickSurprise(prefs, genreData, seenKeys);
-      if (!pick) {
-        showMessage(
-          seenKeys.size > 0
-            ? 'No more new matches for these filters. Try loosening them a bit.'
-            : 'Nothing matched these filters. Try loosening them a bit.'
-        );
-        return null;
-      }
-      seenKeys.add(`${pick.type}:${pick.id}`);
-      // simpan pilihan user saat judul ini dipilih, buat baris "Matches your pick"
-      pick.wanted = {
-        genreIds: resolveSurpriseGenreIds(pick.type, prefs.genres, genreData[pick.type]),
-        keywordIds: [...prefs.keywords],
-      };
-      return pick;
-    } catch (error) {
-      console.error('Gagal memilih judul acak:', error);
-      showMessage('Could not reach TMDB, please try again.');
-      return null;
-    } finally {
-      picking = false;
-      submitBtn.disabled = false;
-      submitBtn.classList.remove('is-loading');
-      submitBtn.textContent = 'Surprise me';
-    }
-  }
-
-  function showForm() {
-    resultView.hidden = true;
-    form.hidden = false;
-  }
-
-  // ---------- riwayat hasil (buat tombol Previous / Next) ----------
-  const history = [];
-  let historyIndex = -1;
-
-  function addToHistory(pick) {
-    history.push(pick);
-    historyIndex = history.length - 1;
-    renderResult(pick);
-  }
-
-  function showHistory(index) {
-    if (index < 0 || index >= history.length) return;
-    historyIndex = index;
-    renderResult(history[index]);
-  }
-
-  // setelah kartu diganti, fokus balik ke tombol navigasi yang sama,
-  // atau ke tombol satunya kalau yang tadi sudah mentok (disabled)
-  function focusHistoryNav(index) {
-    const buttons = resultView.querySelectorAll('.surprise-card__nav-btn');
-    const target = buttons[index] && !buttons[index].disabled ? buttons[index] : buttons[1 - index];
-    target?.focus();
-  }
-
-  // trailer, provider, dan keyword diambil sekali per judul lalu disimpan di objeknya
-  function loadExtras(pick) {
-    if (!pick.extrasPromise) {
-      pick.extrasPromise = fetchSurpriseExtras(pick.type, pick.id).catch((error) => {
-        console.error('Gagal memuat info tambahan Surprise Me:', error);
-        pick.extrasPromise = null; // boleh dicoba lagi kalau judul ini dibuka ulang
-        return null;
-      });
-    }
-    return pick.extrasPromise;
-  }
-
-  function buildIconButton(className, iconSvg, text) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = className;
-    btn.insertAdjacentHTML('afterbegin', iconSvg);
-    const label = document.createElement('span');
-    label.textContent = text;
-    btn.appendChild(label);
-    return { btn, label };
-  }
-
-  const ICON_BOOKMARK =
-    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>';
-  const ICON_PLAY =
-    '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>';
-  const ICON_CHEVRON_LEFT =
-    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>';
-  const ICON_CHEVRON_RIGHT =
-    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>';
-
-  // provider yang ditampilkan: negara ID dulu, kalau gak ada pakai US.
-  // Streaming/gratis diutamakan, sewa/beli cuma kalau gak ada yang streaming.
-  function pickProviders(results) {
-    const country = ['ID', 'US'].find((code) =>
-      ['flatrate', 'free', 'ads', 'rent', 'buy'].some((key) => (results[code]?.[key] || []).length > 0)
-    );
-    if (!country) return null;
-    const data = results[country];
-    const collect = (keys) => {
-      const seen = new Set();
-      const all = keys
-        .flatMap((key) => data[key] || [])
-        .filter((p) => (seen.has(p.provider_id) ? false : seen.add(p.provider_id)))
-        .sort((a, b) => (a.display_priority ?? 99) - (b.display_priority ?? 99));
-      // versi "... Amazon Channel" / "... Apple TV Channel" cuma langganan yang sama
-      // lewat toko lain, jadi disembunyikan kalau masih ada pilihan lain
-      const direct = all.filter((p) => !/channel/i.test(p.provider_name || ''));
-      return (direct.length > 0 ? direct : all).slice(0, 6);
-    };
-    const streaming = collect(['flatrate', 'free', 'ads']);
-    if (streaming.length > 0) return { country, label: 'Stream', providers: streaming, link: data.link };
-    return { country, label: 'Rent or buy', providers: collect(['rent', 'buy']), link: data.link };
-  }
-
-  function renderResult(pick) {
-    resultView.textContent = '';
-
-    const detailUrl = `detail.html?id=${pick.id}&type=${pick.type}`;
-
-    // backdrop judul diredupkan di belakang kartu, biar terasa "sinematik"
-    const card = document.createElement('div');
-    card.className = 'surprise-card';
-    if (pick.backdropPath) {
-      const backdrop = document.createElement('img');
-      backdrop.className = 'surprise-card__backdrop';
-      backdrop.src = getImageUrl(pick.backdropPath, 'backdropSmall');
-      backdrop.alt = '';
-      backdrop.addEventListener('error', () => backdrop.remove());
-      card.appendChild(backdrop);
-    }
-
-    // baris atas: judul kecil + navigasi riwayat (kalau sudah lebih dari satu)
-    const topBar = document.createElement('div');
-    topBar.className = 'surprise-card__top';
-    const eyebrow = document.createElement('p');
-    eyebrow.className = 'surprise-card__eyebrow';
-    eyebrow.textContent = 'Tonight, how about…';
-    topBar.appendChild(eyebrow);
-
-    if (history.length > 1) {
-      const nav = document.createElement('div');
-      nav.className = 'surprise-card__nav';
-      const prevBtn = document.createElement('button');
-      prevBtn.type = 'button';
-      prevBtn.className = 'surprise-card__nav-btn';
-      prevBtn.setAttribute('aria-label', 'Previous pick');
-      prevBtn.innerHTML = ICON_CHEVRON_LEFT;
-      prevBtn.disabled = historyIndex === 0;
-      prevBtn.addEventListener('click', () => {
-        showHistory(historyIndex - 1);
-        focusHistoryNav(0);
-      });
-      const position = document.createElement('span');
-      position.className = 'surprise-card__position';
-      position.textContent = `${historyIndex + 1} / ${history.length}`;
-      position.setAttribute('aria-label', `Pick ${historyIndex + 1} of ${history.length}`);
-      const nextBtn = document.createElement('button');
-      nextBtn.type = 'button';
-      nextBtn.className = 'surprise-card__nav-btn';
-      nextBtn.setAttribute('aria-label', 'Next pick');
-      nextBtn.innerHTML = ICON_CHEVRON_RIGHT;
-      nextBtn.disabled = historyIndex === history.length - 1;
-      nextBtn.addEventListener('click', () => {
-        showHistory(historyIndex + 1);
-        focusHistoryNav(1);
-      });
-      nav.append(prevBtn, position, nextBtn);
-      topBar.appendChild(nav);
-    }
-    card.appendChild(topBar);
-
-    const posterLink = document.createElement('a');
-    posterLink.className = 'surprise-result__poster';
-    posterLink.href = detailUrl;
-    posterLink.setAttribute('aria-label', `${pick.title}, view details`);
-    const img = document.createElement('img');
-    img.src = getImageUrl(pick.posterPath, 'posterSmall');
-    img.alt = '';
-    attachImageFallback(img);
-    posterLink.appendChild(img);
-
-    const info = document.createElement('div');
-    info.className = 'surprise-result__info';
-
-    const title = document.createElement('h3');
-    title.className = 'surprise-result__title';
-    title.textContent = pick.title;
-
-    // baris info singkat: tipe, tahun, rating
-    const meta = document.createElement('div');
-    meta.className = 'surprise-result__meta';
-    const typeTag = document.createElement('span');
-    typeTag.className = 'surprise-result__type';
-    typeTag.textContent = pick.type === 'movie' ? 'Movie' : 'TV Show';
-    meta.appendChild(typeTag);
-    if (pick.year && pick.year !== '-') {
-      const year = document.createElement('span');
-      year.textContent = pick.year;
-      meta.appendChild(year);
-    }
-    if (pick.rating) {
-      const rating = document.createElement('span');
-      rating.className = 'surprise-result__rating';
-      rating.setAttribute('aria-label', `Rated ${formatRating(pick.rating)} out of 10`);
-      rating.innerHTML =
-        '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>';
-      rating.appendChild(document.createTextNode(formatRating(pick.rating)));
-      meta.appendChild(rating);
-    }
-
-    info.appendChild(title);
-    info.appendChild(meta);
-
-    // genre judul ini (maksimal 3), yang cocok sama pilihan user ditandai
-    const wanted = pick.wanted || { genreIds: [], keywordIds: [] };
-    const genreLookup = new Map(genreData[pick.type].map((g) => [g.id, g.name]));
-    const chosenIds = new Set(wanted.genreIds);
-    const pickGenres = pick.genreIds.filter((id) => genreLookup.has(id)).slice(0, 3);
-    if (pickGenres.length > 0) {
-      const tags = document.createElement('ul');
-      tags.className = 'surprise-result__genres';
-      tags.setAttribute('aria-label', 'Genres');
-      pickGenres.forEach((id) => {
-        const tag = document.createElement('li');
-        tag.textContent = genreLookup.get(id);
-        if (chosenIds.has(id)) tag.classList.add('is-match');
-        tags.appendChild(tag);
-      });
-      info.appendChild(tags);
-    }
-
-    // "Matches your pick": genre langsung ketahuan, subgenre (keyword) setelah info tambahan dimuat
-    const matchLine = document.createElement('p');
-    matchLine.className = 'surprise-result__match';
-    matchLine.hidden = true;
-    info.appendChild(matchLine);
-    const genreMatches = pick.genreIds.filter((id) => chosenIds.has(id)).map((id) => genreLookup.get(id));
-    function renderMatches(keywordMatches = []) {
-      const names = [...new Set([...genreMatches, ...keywordMatches])];
-      matchLine.hidden = names.length === 0;
-      matchLine.textContent = '';
-      if (names.length === 0) return;
-      matchLine.insertAdjacentHTML(
-        'afterbegin',
-        '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>'
-      );
-      matchLine.appendChild(document.createTextNode(`Matches your pick: ${names.join(', ')}`));
-    }
-    renderMatches();
-
-    const overview = document.createElement('p');
-    overview.className = 'surprise-result__overview';
-    overview.textContent = pick.overview || 'No description available yet.';
-    info.appendChild(overview);
-
-    const resultRow = document.createElement('div');
-    resultRow.className = 'surprise-result__row';
-    resultRow.appendChild(posterLink);
-    resultRow.appendChild(info);
-    card.appendChild(resultRow);
-
-    // ---------- aksi cepat: watchlist + trailer ----------
-    const quick = document.createElement('div');
-    quick.className = 'surprise-result__quick';
-
-    const watchlistItem = {
-      id: pick.id,
-      type: pick.type,
-      title: pick.title,
-      posterPath: pick.posterPath,
-      rating: pick.rating,
-      year: pick.year,
-    };
-    const { btn: watchBtn, label: watchLabel } = buildIconButton('surprise-action', ICON_BOOKMARK, '');
-    function syncWatchBtn() {
-      const saved = isInWatchlist(pick.id, pick.type);
-      watchBtn.classList.toggle('is-active', saved);
-      watchBtn.setAttribute('aria-pressed', String(saved));
-      watchLabel.textContent = saved ? 'In Watchlist' : 'Add to Watchlist';
-    }
-    syncWatchBtn();
-    watchBtn.addEventListener('click', async () => {
-      watchBtn.disabled = true;
-      try {
-        await toggleWatchlist(watchlistItem);
-      } catch (error) {
-        console.error('Gagal mengubah watchlist:', error);
-        showToast('Could not update your Watchlist, please try again');
-      } finally {
-        watchBtn.disabled = false;
-        syncWatchBtn();
-      }
-    });
-
-    const { btn: trailerBtn, label: trailerLabel } = buildIconButton('surprise-action', ICON_PLAY, 'Trailer');
-    trailerBtn.disabled = true;
-    trailerBtn.setAttribute('aria-expanded', 'false');
-    quick.append(watchBtn, trailerBtn);
-    card.appendChild(quick);
-
-    const trailerWrap = document.createElement('div');
-    trailerWrap.className = 'surprise-result__trailer';
-    trailerWrap.hidden = true;
-    card.appendChild(trailerWrap);
-
-    // ---------- tempat nonton ----------
-    const where = document.createElement('div');
-    where.className = 'surprise-result__where';
-    const whereLabel = document.createElement('p');
-    whereLabel.className = 'surprise-result__where-label';
-    whereLabel.textContent = 'Where to watch';
-    const whereBody = document.createElement('div');
-    whereBody.className = 'surprise-result__providers is-loading';
-    whereBody.setAttribute('aria-busy', 'true');
-    for (let i = 0; i < 3; i += 1) {
-      const skeleton = document.createElement('span');
-      skeleton.className = 'surprise-result__provider-skeleton';
-      whereBody.appendChild(skeleton);
-    }
-    where.append(whereLabel, whereBody);
-    card.appendChild(where);
-
-    resultView.appendChild(card);
-
-    loadExtras(pick).then((extras) => {
-      if (!card.isConnected) return; // kartunya sudah diganti judul lain atau dialog ditutup
-
-      // subgenre yang cocok
-      const keywordList = extras?.keywords?.keywords || extras?.keywords?.results || [];
-      const keywordNames = new Map(SURPRISE_KEYWORD_GROUPS.flatMap((g) => g.items).map((k) => [k.id, k.name]));
-      const wantedKeywords = new Set(wanted.keywordIds);
-      renderMatches(keywordList.filter((k) => wantedKeywords.has(k.id)).map((k) => keywordNames.get(k.id)));
-
-      // trailer YouTube resmi, teaser kalau trailer gak ada
-      const videos = extras?.videos?.results || [];
-      const trailer =
-        videos.find((v) => v.site === 'YouTube' && v.type === 'Trailer') ||
-        videos.find((v) => v.site === 'YouTube' && v.type === 'Teaser');
-      if (trailer) {
-        trailerBtn.disabled = false;
-        trailerBtn.addEventListener('click', () => {
-          const opening = trailerWrap.hidden;
-          trailerWrap.textContent = ''; // hentikan video saat ditutup
-          if (opening) {
-            const iframe = document.createElement('iframe');
-            iframe.src = `https://www.youtube.com/embed/${encodeURIComponent(trailer.key)}?autoplay=1`;
-            iframe.title = `${pick.title} trailer`;
-            iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
-            iframe.allowFullscreen = true;
-            trailerWrap.appendChild(iframe);
-          }
-          trailerWrap.hidden = !opening;
-          trailerBtn.setAttribute('aria-expanded', String(opening));
-          trailerLabel.textContent = opening ? 'Hide trailer' : 'Trailer';
-        });
-      } else {
-        trailerLabel.textContent = extras ? 'No trailer' : 'Trailer';
-      }
-
-      // provider streaming
-      whereBody.classList.remove('is-loading');
-      whereBody.removeAttribute('aria-busy');
-      whereBody.textContent = '';
-      const providers = extras ? pickProviders(extras['watch/providers']?.results || {}) : null;
-      if (!providers) {
-        whereLabel.textContent = 'Where to watch';
-        const none = document.createElement('p');
-        none.className = 'surprise-result__where-empty';
-        none.textContent = extras ? 'Not on streaming services we know of yet.' : 'Could not load streaming info.';
-        whereBody.appendChild(none);
-        return;
-      }
-      whereLabel.textContent = `${providers.label} in ${getCountryDisplayName(providers.country)}`;
-      providers.providers.forEach((provider) => {
-        const url = buildProviderWatchUrl(provider, pick.title, providers.link);
-        const tile = document.createElement(url ? 'a' : 'span');
-        tile.className = 'surprise-result__provider';
-        tile.title = provider.provider_name;
-        tile.setAttribute('aria-label', `${provider.provider_name}${url ? ', opens in a new tab' : ''}`);
-        if (url) {
-          tile.href = url;
-          tile.target = '_blank';
-          tile.rel = 'noopener noreferrer';
-        }
-        const logo = document.createElement('img');
-        logo.src = getImageUrl(provider.logo_path, 'providerLogo');
-        logo.alt = '';
-        logo.loading = 'lazy';
-        tile.appendChild(logo);
-        whereBody.appendChild(tile);
-      });
-    });
-
-    const resultFooter = document.createElement('div');
-    resultFooter.className = 'dialog__footer surprise-result__footer';
-
-    const backBtn = document.createElement('button');
-    backBtn.type = 'button';
-    backBtn.className = 'btn btn--ghost';
-    backBtn.textContent = 'Change filters';
-    backBtn.addEventListener('click', showForm);
-
-    const againBtn = document.createElement('button');
-    againBtn.type = 'button';
-    againBtn.className = 'btn btn--outline';
-    againBtn.textContent = 'Try another';
-    againBtn.addEventListener('click', async () => {
-      againBtn.disabled = true;
-      againBtn.textContent = 'Picking...';
-      const next = await runPick();
-      if (next) addToHistory(next);
-      else showForm(); // gagal atau habis, balik ke form supaya pesannya kelihatan
-    });
-
-    const openLink = document.createElement('a');
-    openLink.className = 'btn btn--primary';
-    openLink.href = detailUrl;
-    openLink.textContent = 'View details';
-
-    resultFooter.appendChild(backBtn);
-    resultFooter.appendChild(againBtn);
-    resultFooter.appendChild(openLink);
-    resultView.appendChild(resultFooter);
-
-    form.hidden = true;
-    resultView.hidden = false;
-    if (!resultView.contains(document.activeElement)) openLink.focus();
-  }
-
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    genrePicker.close({ focusTrigger: false });
-    const pick = await runPick();
-    if (pick) addToHistory(pick);
-  });
-}
-
-/* =========================================================
-   WATCHLIST (localStorage)
-   Struktur data yang disimpan (array of object):
-   {
-     id: number,
-     type: 'movie' | 'tv',
-     title: string,
-     posterPath: string,
-     rating: number,
-     year: string
-   }
-   ========================================================= */
-
-function getWatchlist() {
-  try {
-    const raw = typeof CinevraCloud !== 'undefined' ? CinevraCloud.read(WATCHLIST_STORAGE_KEY) : localStorage.getItem(WATCHLIST_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch (error) {
-    // kalau data di localStorage rusak/corrupt, mulai dari array kosong
-    console.error('Gagal membaca watchlist dari localStorage:', error);
-    return [];
-  }
-}
-
-async function saveWatchlist(list) {
-  if (typeof CinevraCloud !== 'undefined') await CinevraCloud.write(WATCHLIST_STORAGE_KEY, JSON.stringify(list));
-  else localStorage.setItem(WATCHLIST_STORAGE_KEY, JSON.stringify(list));
-  window.dispatchEvent(new CustomEvent('watchlist:change', { detail: list }));
-}
-
-function isInWatchlist(id, type) {
-  return getWatchlist().some((item) => item.id === id && item.type === type);
-}
-
-async function addToWatchlist(item) {
-  const list = getWatchlist();
-  if (isInWatchlist(item.id, item.type)) return;
-  list.unshift(item); // item baru ditaruh di paling depan
-  await saveWatchlist(list);
-}
-
-async function removeFromWatchlist(id, type) {
-  const list = getWatchlist().filter((item) => !(item.id === id && item.type === type));
-  await saveWatchlist(list);
-}
-
-/**
- * Menambah jika belum ada, menghapus jika sudah ada.
- * @returns {boolean} true jika sekarang ADA di watchlist, false jika dihapus
- */
-async function toggleWatchlist(item) {
-  if (isInWatchlist(item.id, item.type)) {
-    await removeFromWatchlist(item.id, item.type);
-    showToast('Removed from Watchlist');
-    return false;
-  }
-  await addToWatchlist(item);
-  showToast('Added to Watchlist');
-  return true;
-}
-
-/**
- * Status "sudah ditonton" untuk satu item watchlist. Disimpan sebagai
- * field tambahan (watched: boolean) di object item yang sama, jadi
- * gak butuh key localStorage terpisah.
- */
-function isWatched(id, type) {
-  const item = getWatchlist().find((i) => i.id === id && i.type === type);
-  return Boolean(item && item.watched);
-}
-
-async function setWatchedStatus(id, type, watched) {
-  const list = getWatchlist();
-  const item = list.find((i) => i.id === id && i.type === type);
-  if (!item) return;
-  item.watched = watched;
-  await saveWatchlist(list);
-}
-
-async function toggleWatchedStatus(id, type) {
-  const nowWatched = !isWatched(id, type);
-  await setWatchedStatus(id, type, nowWatched);
-  return nowWatched;
-}
-
-/**
- * Menghapus sekelompok item watchlist sekaligus (dipakai tombol "Clear All"
- * di watchlist.html, biasanya buat item yang lagi kelihatan di tab/filter aktif).
- * Item yang dihapus, ditambah SELURUH isi watchlist sebelum dihapus,
- * dikembalikan supaya pemanggilnya bisa nawarin "Undo" lewat toast.
- * @param {Array} itemsToRemove - array item watchlist yang mau dihapus
- * @returns {Array} snapshot seluruh watchlist SEBELUM item-item itu dihapus
- */
-async function clearWatchlistItems(itemsToRemove) {
-  const snapshot = getWatchlist();
-  const removeKeys = new Set(itemsToRemove.map((i) => `${i.type}:${i.id}`));
-  const remaining = snapshot.filter((item) => !removeKeys.has(`${item.type}:${item.id}`));
-  await saveWatchlist(remaining);
-  return snapshot;
-}
-
-/**
- * Mengembalikan watchlist persis seperti snapshot yang diberikan.
- * Dipakai buat tombol "Undo" setelah clearWatchlistItems().
- */
-async function restoreWatchlist(snapshot) {
-  if (typeof CinevraCloud !== 'undefined' && CinevraCloud.state().user) {
-    snapshot = [...new Map([...snapshot, ...getWatchlist()].map(item => [`${item.type}:${item.id}`, item])).values()];
-  }
-  await saveWatchlist(snapshot);
-}
-
-/**
- * Mainin animasi "pop" (.is-pop) di tombol wishlist tiap kali di-toggle.
- * Class-nya dilepas dulu + dipaksa reflow, supaya animasi tetap jalan
- * meskipun tombol yang sama diklik berkali-kali secara beruntun.
- */
-function playWatchBtnPop(btn) {
-  btn.classList.remove('is-pop');
-  void btn.offsetWidth; // force reflow biar animasi bisa di-restart
-  btn.classList.add('is-pop');
-  btn.addEventListener('animationend', () => btn.classList.remove('is-pop'), { once: true });
-}
-
-/* =========================================================
-   RECENTLY VIEWED (localStorage)
-   Struktur data sama persis kayak watchlist: array of object
-   { id, type, title, posterPath, rating, year }, tapi ini
-   dicatat otomatis tiap kali user buka halaman detail
-   (bukan hasil aksi manual seperti watchlist).
-   ========================================================= */
-
-function getRecentlyViewed() {
-  const raw = localStorage.getItem(RECENTLY_VIEWED_KEY);
-  try {
-    return raw ? JSON.parse(raw) : [];
-  } catch (error) {
-    console.error('Gagal membaca recently viewed dari localStorage:', error);
-    return [];
-  }
-}
-
-/**
- * Mencatat satu item sebagai "baru saja dilihat".
- * Kalau item yang sama sudah pernah dicatat, dipindah ke paling depan
- * (bukan digandakan), lalu daftar dibatasi maksimal RECENTLY_VIEWED_MAX item.
- */
-function addRecentlyViewed(item) {
-  let list = getRecentlyViewed();
-  list = list.filter((i) => !(i.id === item.id && i.type === item.type));
-  list.unshift(item);
-  list = list.slice(0, RECENTLY_VIEWED_MAX);
-  localStorage.setItem(RECENTLY_VIEWED_KEY, JSON.stringify(list));
-}
-
-/**
- * Mengosongkan daftar "Recently Viewed" (dipakai tombol "Clear" di
- * section itu). Gak ada undo di sini karena datanya cuma catatan
- * otomatis, bukan sesuatu yang sengaja disusun user seperti watchlist.
- */
-function clearRecentlyViewed() {
-  localStorage.removeItem(RECENTLY_VIEWED_KEY);
-}
-
-/* =========================================================
-   DAFTAR BUATAN PENGGUNA (localStorage)
-   Selain watchlist utama, user bisa bikin daftar sendiri
-   seperti "Nonton Weekend" atau "Horor Favorit". Disimpan di key
-   terpisah (LISTS_STORAGE_KEY), watchlist utama tidak diubah.
-   Struktur data (array of object):
-   {
-     id: string,
-     name: string,
-     items: [{ id, type, title, posterPath, rating, year }]
-   }
-   ========================================================= */
-
-function getCustomLists() {
-  try {
-    const parsed = JSON.parse(typeof CinevraCloud !== 'undefined' ? CinevraCloud.read(LISTS_STORAGE_KEY) : localStorage.getItem(LISTS_STORAGE_KEY));
-    if (!Array.isArray(parsed)) return [];
-    // buang entri yang bentuknya rusak supaya halaman gak error
-    return parsed.filter(
-      (list) => list && typeof list.id === 'string' && typeof list.name === 'string' && Array.isArray(list.items)
-    );
-  } catch (error) {
-    console.error('Gagal membaca daftar dari localStorage:', error);
-    return [];
-  }
-}
-
-async function saveCustomLists(lists) {
-  if (typeof CinevraCloud !== 'undefined') await CinevraCloud.write(LISTS_STORAGE_KEY, JSON.stringify(lists));
-  else localStorage.setItem(LISTS_STORAGE_KEY, JSON.stringify(lists));
-  window.dispatchEvent(new CustomEvent('lists:change', { detail: lists }));
-}
-
-function getCustomList(listId) {
-  return getCustomLists().find((list) => list.id === listId) || null;
-}
-
-/**
- * Cek nama daftar. Return teks error, atau null kalau namanya oke.
- * @param {string} name
- * @param {string} [ignoreId] - id daftar yang lagi di-rename (boleh sama dengan namanya sendiri)
- */
-function validateListName(name, ignoreId) {
-  const trimmed = name.trim();
-  if (!trimmed) return 'Give your list a name.';
-  if (trimmed.length > LIST_NAME_MAX_LENGTH) return `Keep the name under ${LIST_NAME_MAX_LENGTH} characters.`;
-
-  const lowered = trimmed.toLowerCase();
-  const taken =
-    lowered === 'watchlist' ||
-    getCustomLists().some((list) => list.id !== ignoreId && list.name.toLowerCase() === lowered);
-  if (taken) return 'You already have a list with that name.';
-
-  if (!ignoreId && getCustomLists().length >= LISTS_MAX) return `You can have up to ${LISTS_MAX} lists.`;
-  return null;
-}
-
-/**
- * Membuat daftar baru.
- * @returns {{list: Object}|{error: string}}
- */
-async function createCustomList(name, items = []) {
-  const error = validateListName(name);
-  if (error) return { error };
-
-  const list = {
-    id: `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-    name: name.trim(),
-    items,
-  };
-  await saveCustomLists([...getCustomLists(), list]);
-  return { list };
-}
-
-async function renameCustomList(listId, name) {
-  const error = validateListName(name, listId);
-  if (error) return { error };
-
-  const lists = getCustomLists();
-  const list = lists.find((l) => l.id === listId);
-  if (!list) return { error: 'That list no longer exists.' };
-  list.name = name.trim();
-  await saveCustomLists(lists);
-  return { list };
-}
-
-/**
- * Menghapus daftar. Snapshot seluruh daftar sebelum dihapus dikembalikan
- * supaya pemanggilnya bisa nawarin "Undo" lewat toast.
- */
-async function deleteCustomList(listId) {
-  const snapshot = getCustomLists();
-  await saveCustomLists(snapshot.filter((list) => list.id !== listId));
-  return snapshot;
-}
-
-async function restoreCustomLists(snapshot) {
-  if (typeof CinevraCloud !== 'undefined' && CinevraCloud.state().user) {
-    const merged = new Map(snapshot.map(list => [list.id, list]));
-    getCustomLists().forEach(list => {
-      const old = merged.get(list.id);
-      merged.set(list.id, { ...list, items: [...new Map([...(old?.items || []), ...list.items].map(item => [`${item.type}:${item.id}`, item])).values()] });
-    });
-    snapshot = [...merged.values()];
-  }
-  await saveCustomLists(snapshot);
-}
-
-function isInCustomList(listId, id, type) {
-  const list = getCustomList(listId);
-  return Boolean(list && list.items.some((item) => item.id === id && item.type === type));
-}
-
-async function addToCustomList(listId, item) {
-  const lists = getCustomLists();
-  const list = lists.find((l) => l.id === listId);
-  if (!list || list.items.some((i) => i.id === item.id && i.type === item.type)) return;
-  list.items.unshift(item); // item baru di paling depan, sama kayak watchlist
-  await saveCustomLists(lists);
-}
-
-async function removeFromCustomList(listId, id, type) {
-  const lists = getCustomLists();
-  const list = lists.find((l) => l.id === listId);
-  if (!list) return;
-  list.items = list.items.filter((i) => !(i.id === id && i.type === type));
-  await saveCustomLists(lists);
-}
-
-/**
- * Menghapus sekelompok item dari satu daftar sekaligus (tombol "Clear All").
- * @returns {Array} snapshot seluruh daftar sebelum dihapus, buat "Undo"
- */
-async function clearCustomListItems(listId, itemsToRemove) {
-  const snapshot = getCustomLists();
-  const removeKeys = new Set(itemsToRemove.map((i) => `${i.type}:${i.id}`));
-  const lists = getCustomLists();
-  const list = lists.find((l) => l.id === listId);
-  if (list) {
-    list.items = list.items.filter((i) => !removeKeys.has(`${i.type}:${i.id}`));
-    await saveCustomLists(lists);
-  }
-  return snapshot;
-}
-
-/**
- * Dialog kecil buat isi nama daftar (dipakai buat bikin dan rename).
- * @param {Object} options
- *   title        - judul dialog
- *   initial      - isi awal kolom nama
- *   confirmLabel - teks tombol utama
- *   onSubmit     - dipanggil dengan nama, return teks error kalau gagal
- *                  atau kosong kalau berhasil (dialog ditutup)
- */
-function openNameDialog({ title, initial = '', confirmLabel = 'Save', onSubmit }) {
-  const dialog = createDialog('dialog--small');
-
-  const form = document.createElement('form');
-  form.className = 'dialog__body';
-  form.noValidate = true;
-  form.appendChild(buildDialogHeader(title));
-
-  const field = document.createElement('label');
-  field.className = 'dialog__field';
-  const label = document.createElement('span');
-  label.className = 'dialog__label';
-  label.textContent = 'List name';
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.className = 'dialog__input';
-  input.maxLength = LIST_NAME_MAX_LENGTH;
-  input.placeholder = 'Weekend Watch, Favorite Horror...';
-  input.value = initial;
-  field.appendChild(label);
-  field.appendChild(input);
-  form.appendChild(field);
-
-  const errorEl = document.createElement('p');
-  errorEl.className = 'dialog__error';
-  errorEl.setAttribute('role', 'alert');
-  errorEl.hidden = true;
-  form.appendChild(errorEl);
-
-  const footer = document.createElement('div');
-  footer.className = 'dialog__footer';
-  const cancelBtn = document.createElement('button');
-  cancelBtn.type = 'button';
-  cancelBtn.className = 'btn btn--ghost';
-  cancelBtn.textContent = 'Cancel';
-  cancelBtn.addEventListener('click', () => dialog.close());
-  const confirmBtn = document.createElement('button');
-  confirmBtn.type = 'submit';
-  confirmBtn.className = 'btn btn--primary';
-  confirmBtn.textContent = confirmLabel;
-  footer.appendChild(cancelBtn);
-  footer.appendChild(confirmBtn);
-  form.appendChild(footer);
-
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    confirmBtn.disabled = true;
-    let error;
-    try { error = await onSubmit(input.value); }
-    catch (failure) { error = failure.message || 'Could not save. Please retry.'; }
-    finally { confirmBtn.disabled = false; }
-    if (error) {
-      errorEl.textContent = error;
-      errorEl.hidden = false;
-      input.focus();
-      return;
-    }
-    dialog.close();
-  });
-
-  dialog.appendChild(form);
-  dialog.appendChild(buildDialogCloseButton(dialog));
-  dialog.showModal();
-  input.focus();
-  input.select();
-}
-
-/**
- * Dialog "Save to list" buat satu judul. Isinya watchlist utama dan semua
- * daftar buatan user dalam bentuk checkbox, plus kolom buat bikin daftar baru.
- * Perubahan langsung tersimpan begitu checkbox diklik.
- * @param {Object} item - { id, type, title, posterPath, rating, year }
- * @param {Function} [onClose] - dipanggil saat dialog ditutup, buat update tombol di halaman
- */
-function openListPicker(item, onClose) {
-  const dialog = createDialog('dialog--small');
-  const body = document.createElement('div');
-  body.className = 'dialog__body';
-  dialog.appendChild(body);
-
-  function render() {
-    body.innerHTML = '';
-    body.appendChild(buildDialogHeader('Save to list', item.title));
-
-    const options = document.createElement('div');
-    options.className = 'list-picker';
-
-    const rows = [
-      {
-        name: 'Watchlist',
-        count: getWatchlist().length,
-        checked: isInWatchlist(item.id, item.type),
-        toggle: async (on) => (on ? await addToWatchlist(item) : await removeFromWatchlist(item.id, item.type)),
-      },
-      ...getCustomLists().map((list) => ({
-        name: list.name,
-        count: list.items.length,
-        checked: list.items.some((i) => i.id === item.id && i.type === item.type),
-        toggle: async (on) => (on ? await addToCustomList(list.id, item) : await removeFromCustomList(list.id, item.id, item.type)),
-      })),
-    ];
-
-    rows.forEach((row) => {
-      const label = document.createElement('label');
-      label.className = 'check list-picker__row';
-
-      const checkbox = document.createElement('input');
-      checkbox.type = 'checkbox';
-      checkbox.checked = row.checked;
-      checkbox.addEventListener('change', async () => {
-        const rowIndex = rows.indexOf(row);
-        checkbox.disabled = true;
-        try { await row.toggle(checkbox.checked); }
-        catch (error) { checkbox.checked = !checkbox.checked; showToast(error.message); }
-        finally { checkbox.disabled = false; }
-        render();
-        // fokus dikembalikan ke checkbox yang sama setelah render ulang
-        const same = body.querySelectorAll('.list-picker input')[rowIndex];
-        if (same) same.focus();
-      });
-
-      const name = document.createElement('span');
-      name.className = 'list-picker__name';
-      name.textContent = row.name;
-
-      const count = document.createElement('span');
-      count.className = 'list-picker__count';
-      count.textContent = row.count;
-
-      label.appendChild(checkbox);
-      label.appendChild(name);
-      label.appendChild(count);
-      options.appendChild(label);
-    });
-    body.appendChild(options);
-
-    const createForm = document.createElement('form');
-    createForm.className = 'list-picker__create';
-    createForm.noValidate = true;
-
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.className = 'dialog__input';
-    input.maxLength = LIST_NAME_MAX_LENGTH;
-    input.placeholder = 'New list name';
-    input.setAttribute('aria-label', 'New list name');
-
-    const createBtn = document.createElement('button');
-    createBtn.type = 'submit';
-    createBtn.className = 'btn btn--outline';
-    createBtn.textContent = 'Create';
-
-    createForm.appendChild(input);
-    createForm.appendChild(createBtn);
-    body.appendChild(createForm);
-
-    const errorEl = document.createElement('p');
-    errorEl.className = 'dialog__error';
-    errorEl.setAttribute('role', 'alert');
-    errorEl.hidden = true;
-    body.appendChild(errorEl);
-
-    createForm.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const result = await createCustomList(input.value, [item]);
-      if (result.error) {
-        errorEl.textContent = result.error;
-        errorEl.hidden = false;
-        input.focus();
-        return;
-      }
-      render();
-    });
-
-    const footer = document.createElement('div');
-    footer.className = 'dialog__footer';
-    const doneBtn = document.createElement('button');
-    doneBtn.type = 'button';
-    doneBtn.className = 'btn btn--primary';
-    doneBtn.textContent = 'Done';
-    doneBtn.addEventListener('click', () => dialog.close());
-    footer.appendChild(doneBtn);
-    body.appendChild(footer);
-  }
-
-  render();
-  dialog.addEventListener('close', () => {
-    if (typeof onClose === 'function') onClose();
-  });
-  dialog.appendChild(buildDialogCloseButton(dialog));
-  dialog.showModal();
-}
-
-/**
- * Mendapatkan metadata list untuk preview dan display.
- * @param {string} listId
- * @returns {Object|null} - { itemCount, lastUpdated, isEmpty, previewPosters }
- */
-function getListMetadata(listId) {
-  const list = getCustomList(listId);
-  if (!list) return null;
-
-  const itemCount = list.items.length;
-  const isEmpty = itemCount === 0;
-  
-  // ambil maksimal 4 poster untuk preview thumbnail
-  const previewPosters = list.items.slice(0, 4).map(item => item.posterPath).filter(Boolean);
-  
-  // timestamp terakhir ditambahkan item (atau created time jika list kosong)
-  const lastUpdated = list.items.length > 0 
-    ? list.items[0].addedAt || Date.now() 
-    : list.createdAt || Date.now();
-  
-  return { itemCount, lastUpdated, isEmpty, previewPosters };
-}
-
-/**
- * Import list dari shared URL (membuat copy list baru di custom lists).
- * @param {Object} listData - { name, items: [{ id, type, title, posterPath, rating, year }] }
- * @returns {{list: Object}|{error: string}}
- */
-async function importSharedList(listData) {
-  if (!listData || !listData.name || !Array.isArray(listData.items)) {
-    return { error: 'Invalid list data.' };
-  }
-
-  let name = listData.name.trim();
-  
-  // validasi nama, tambahkan suffix jika duplicate
-  let attempt = 0;
-  let candidateName = name;
-  while (validateListName(candidateName) === 'You already have a list with that name.') {
-    attempt += 1;
-    candidateName = `${name} (${attempt + 1})`;
-    if (attempt > 50) return { error: 'Could not find an available name for this list.' };
-  }
-  
-  // cek limit
-  const error = validateListName(candidateName);
-  if (error && error.includes('up to')) {
-    return { error };
-  }
-  
-  return await createCustomList(candidateName, [...listData.items]);
-}
-
-/**
- * Mendapatkan statistik global tentang custom lists.
- * @returns {Object} - { totalLists, totalItems, maxItemsInList, listsRemaining }
- */
-function getListStats() {
-  const lists = getCustomLists();
-  const totalLists = lists.length;
-  const totalItems = lists.reduce((sum, list) => sum + list.items.length, 0);
-  const maxItemsInList = lists.length > 0 
-    ? Math.max(...lists.map(list => list.items.length))
-    : 0;
-  const listsRemaining = Math.max(0, LISTS_MAX - totalLists);
-  
-  return { totalLists, totalItems, maxItemsInList, listsRemaining };
-}
 
 /* =========================================================
    META TAGS (SEO / Open Graph)
@@ -2590,6 +748,200 @@ function attachImageFallback(img) {
  *   lengkap di row Upcoming). Cuma buat tampilan, gak ikut disimpan ke watchlist.
  * @returns {HTMLElement}
  */
+// state menu aksi cepat di kartu film (cuma boleh satu yang kebuka dalam satu waktu)
+let activeCardMenu = null;
+let cardMenuGlobalListenersBound = false;
+
+function closeActiveCardMenu({ restoreFocus = false } = {}) {
+  if (!activeCardMenu) return;
+  const { card, trigger, menu } = activeCardMenu;
+  activeCardMenu = null;
+
+  if (menu && menu.parentNode) {
+    menu.parentNode.removeChild(menu);
+  }
+  if (card) {
+    card.classList.remove('is-menu-open');
+  }
+  if (trigger) {
+    trigger.setAttribute('aria-expanded', 'false');
+    if (restoreFocus && typeof trigger.focus === 'function') {
+      trigger.focus();
+    }
+  }
+}
+
+function ensureCardMenuGlobalListeners() {
+  if (cardMenuGlobalListenersBound) return;
+  cardMenuGlobalListenersBound = true;
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && activeCardMenu) {
+      event.preventDefault();
+      closeActiveCardMenu({ restoreFocus: true });
+    }
+  });
+
+  document.addEventListener('click', (event) => {
+    if (!activeCardMenu) return;
+    const { menu, trigger } = activeCardMenu;
+    const target = event.target;
+    const insideMenu = menu && typeof menu.contains === 'function' && menu.contains(target);
+    const insideTrigger = trigger && typeof trigger.contains === 'function' && trigger.contains(target);
+    if (!insideMenu && !insideTrigger) {
+      closeActiveCardMenu({ restoreFocus: false });
+    }
+  });
+}
+
+/**
+ * Toggle status watched dari menu cepat kartu film.
+ * Kalau belum ada di watchlist pas ditandai watched, otomatis masukin dulu.
+ * Kalau personal.js aktif, isi tanggal watchedOn hari ini kalau masih kosong.
+ */
+async function toggleWatchedFromCard(savedItem, watchBtn) {
+  const currentlyWatched = isWatched(savedItem.id, savedItem.type);
+
+  if (!currentlyWatched) {
+    if (!isInWatchlist(savedItem.id, savedItem.type)) {
+      await addToWatchlist(savedItem);
+      if (watchBtn) {
+        watchBtn.classList.add('is-active');
+        watchBtn.setAttribute('aria-pressed', 'true');
+      }
+    }
+    await setWatchedStatus(savedItem.id, savedItem.type, true);
+
+    const today = new Date().toISOString().slice(0, 10);
+    try {
+      if (typeof getPersonalRecord === 'function' && typeof savePersonalRecord === 'function') {
+        const existing = getPersonalRecord(savedItem.type, savedItem.id);
+        if (!existing || !existing.watchedOn) {
+          const patch = { watchedOn: today };
+          if (!existing || !existing.item) {
+            patch.item = typeof normalizeDiaryItem === 'function'
+              ? normalizeDiaryItem({ title: savedItem.title, posterPath: savedItem.posterPath, year: savedItem.year })
+              : { title: savedItem.title, posterPath: savedItem.posterPath || null, year: String(savedItem.year || '') };
+          }
+          await savePersonalRecord(savedItem.type, savedItem.id, patch);
+        }
+      } else if (typeof getPersonalEntry === 'function' && typeof savePersonalEntry === 'function') {
+        const existing = getPersonalEntry(savedItem.type, savedItem.id);
+        if (!existing || !existing.watchedOn) {
+          await savePersonalEntry(savedItem.type, savedItem.id, { ...(existing || {}), watchedOn: today });
+        }
+      }
+    } catch (error) {
+      console.error('Gagal menyimpan tanggal tonton:', error);
+    }
+
+    showToast('Marked as watched');
+    return true;
+  }
+
+  await setWatchedStatus(savedItem.id, savedItem.type, false);
+  showToast('Marked as unwatched');
+  return false;
+}
+
+/**
+ * Membuka popover menu aksi cepat di atas kartu film (Save to list, Mark as watched).
+ */
+function openCardActionMenu(card, trigger, item, watchBtn) {
+  ensureCardMenuGlobalListeners();
+
+  // kalau tombol yang sama diklik lagi pas menunya udah kebuka, tutup aja
+  if (activeCardMenu && activeCardMenu.trigger === trigger) {
+    closeActiveCardMenu({ restoreFocus: false });
+    return;
+  }
+
+  closeActiveCardMenu({ restoreFocus: false });
+
+  const { metaText, ...savedItem } = item;
+  const menu = document.createElement('div');
+  menu.className = 'movie-card__menu';
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', `Actions for ${item.title}`);
+
+  // cek posisi horizontal biar menu di kolom paling kanan gak kepotong keluar layar
+  if (typeof card.getBoundingClientRect === 'function' && typeof window !== 'undefined' && window.innerWidth) {
+    const rect = card.getBoundingClientRect();
+    if (rect.left + 190 > window.innerWidth - 12) {
+      menu.classList.add('movie-card__menu--align-right');
+    }
+  }
+
+  // klik di dalam popover jangan sampai tembus ke listener luar atau link kartu
+  menu.addEventListener('click', (event) => {
+    event.stopPropagation();
+  });
+
+  const header = document.createElement('div');
+  header.className = 'movie-card__menu-header';
+
+  const heading = document.createElement('span');
+  heading.className = 'movie-card__menu-title';
+  heading.textContent = 'Quick actions';
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'movie-card__menu-close';
+  closeBtn.setAttribute('aria-label', 'Close menu');
+  closeBtn.innerHTML =
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+  closeBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    closeActiveCardMenu({ restoreFocus: true });
+  });
+
+  header.appendChild(heading);
+  header.appendChild(closeBtn);
+  menu.appendChild(header);
+
+  const listBtn = document.createElement('button');
+  listBtn.type = 'button';
+  listBtn.className = 'movie-card__menu-item';
+  listBtn.setAttribute('role', 'menuitem');
+  listBtn.innerHTML =
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg><span>Save to list...</span>';
+  listBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    closeActiveCardMenu({ restoreFocus: false });
+    openListPicker(savedItem, () => {
+      if (!watchBtn) return;
+      const nowSaved = isInWatchlist(item.id, item.type);
+      watchBtn.classList.toggle('is-active', nowSaved);
+      watchBtn.setAttribute('aria-pressed', String(nowSaved));
+    });
+  });
+
+  const watchedNow = isWatched(item.id, item.type);
+  const watchedBtn = document.createElement('button');
+  watchedBtn.type = 'button';
+  watchedBtn.className = 'movie-card__menu-item';
+  watchedBtn.setAttribute('role', 'menuitem');
+  watchedBtn.innerHTML =
+    `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg><span>${watchedNow ? 'Mark as unwatched' : 'Mark as watched'}</span>`;
+  watchedBtn.addEventListener('click', async (event) => {
+    event.stopPropagation();
+    watchedBtn.disabled = true;
+    try {
+      await toggleWatchedFromCard(savedItem, watchBtn);
+    } finally {
+      closeActiveCardMenu({ restoreFocus: true });
+    }
+  });
+
+  menu.appendChild(listBtn);
+  menu.appendChild(watchedBtn);
+
+  card.classList.add('is-menu-open');
+  card.appendChild(menu);
+  trigger.setAttribute('aria-expanded', 'true');
+  activeCardMenu = { card, trigger, menu };
+}
+
 function createMovieCard(item) {
   const card = document.createElement('article');
   card.className = 'movie-card';
@@ -2635,16 +987,29 @@ function createMovieCard(item) {
   ratingBadge.appendChild(document.createTextNode(formatRating(item.rating)));
   posterWrap.appendChild(ratingBadge);
 
+  const cloudNotReady = typeof CinevraCloud !== 'undefined' && CinevraCloud.state().phase !== 'ready';
+
   const watchBtn = document.createElement('button');
   watchBtn.type = 'button';
   const alreadySaved = isInWatchlist(item.id, item.type);
   watchBtn.className = `movie-card__watch-btn${alreadySaved ? ' is-active' : ''}`;
   watchBtn.setAttribute('aria-label', 'Add to Watchlist');
   watchBtn.setAttribute('aria-pressed', String(alreadySaved));
-  watchBtn.disabled = typeof CinevraCloud !== 'undefined' && CinevraCloud.state().phase !== 'ready';
+  watchBtn.disabled = cloudNotReady;
   watchBtn.innerHTML =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 5c0-1.1.9-2 2-2h10a2 2 0 0 1 2 2v16l-7-4-7 4V5z"/></svg>';
   posterWrap.appendChild(watchBtn);
+
+  const moreBtn = document.createElement('button');
+  moreBtn.type = 'button';
+  moreBtn.className = 'movie-card__more-btn';
+  moreBtn.setAttribute('aria-haspopup', 'menu');
+  moreBtn.setAttribute('aria-expanded', 'false');
+  moreBtn.setAttribute('aria-label', `More actions for ${item.title}`);
+  moreBtn.disabled = cloudNotReady;
+  moreBtn.innerHTML =
+    '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+  posterWrap.appendChild(moreBtn);
 
   // judul juga dibungkus <a> sendiri (bukan cuma poster), pola umum di
   // card film/TV, biar tetap bisa diklik/di-tap walau posternya gagal load
@@ -2674,6 +1039,11 @@ function createMovieCard(item) {
     watchBtn.classList.toggle('is-active', nowActive);
     watchBtn.setAttribute('aria-pressed', String(nowActive));
     playWatchBtnPop(watchBtn);
+  });
+
+  moreBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    openCardActionMenu(card, moreBtn, item, watchBtn);
   });
 
   return card;
@@ -3131,6 +1501,7 @@ document.addEventListener('DOMContentLoaded', () => {
   highlightActiveNavLink();
   initNavbarSearch();
   initMobileSearchToggle();
+  initSearchShortcut();
   initScrollReveal();
   initScrollTopButton();
   initNavbarAutoHide();

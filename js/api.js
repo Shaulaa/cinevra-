@@ -13,8 +13,9 @@
 // production: dibuat otomatis oleh scripts/generate-config.js).
 // api.js sendiri TIDAK pernah menyimpan key secara langsung.
 const TMDB_API_KEY = (window.CINEVRA_CONFIG && window.CINEVRA_CONFIG.TMDB_API_KEY) || '';
+const TMDB_PROXY_URL = (window.CINEVRA_CONFIG && window.CINEVRA_CONFIG.TMDB_PROXY_URL) || '';
 
-if (!TMDB_API_KEY || TMDB_API_KEY === "MASUKKAN_TMDB_API_KEY_DI_SINI") {
+if (!TMDB_PROXY_URL && (!TMDB_API_KEY || TMDB_API_KEY === "MASUKKAN_TMDB_API_KEY_DI_SINI")) {
   console.warn(
     "TMDB_API_KEY belum di-set. Copy js/config.example.js jadi js/config.js lalu isi API key kamu (lihat README.md).",
   );
@@ -51,32 +52,52 @@ const IMAGE_SIZES = {
  * @returns {Promise<Object>} data JSON dari TMDB
  */
 async function tmdbFetch(endpoint, params = {}, signal) {
-  const url = new URL(`${TMDB_BASE_URL}${endpoint}`);
-  url.searchParams.set('api_key', TMDB_API_KEY);
-  url.searchParams.set('language', 'en-US');
+  // susun query non-auth dulu supaya key cache tetap konsisten baik lewat proxy
+  // maupun langsung ke TMDB, tanpa pernah nyimpen api_key di sessionStorage
+  const queryUrl = new URL('http://localhost');
+  queryUrl.searchParams.set('language', 'en-US');
 
   // tambahkan semua parameter tambahan ke query string
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== '') {
-      url.searchParams.set(key, value);
+      queryUrl.searchParams.set(key, value);
     }
   });
 
-  // key cache gak perlu ikutan api_key, biar gak beda-beda kalau key-nya
-  // sempat diganti; cukup endpoint + query lain aja
-  const cacheKey = `cinevra_cache:${endpoint}?${url.searchParams.toString().replace(`api_key=${TMDB_API_KEY}&`, '')}`;
+  const cacheKey = `cinevra_cache:${endpoint}?${queryUrl.searchParams.toString()}`;
 
   const cached = readCache(cacheKey);
   if (cached) return cached;
 
+  // kalau TMDB_PROXY_URL diset (misal '/api/tmdb' di Vercel), tembak proxy
+  // tanpa api_key; kalau kosong, fallback langsung ke TMDB buat dev lokal
+  let requestUrl;
+  if (TMDB_PROXY_URL) {
+    const proxyUrl = new URL(TMDB_PROXY_URL, 'http://localhost');
+    proxyUrl.searchParams.set('path', endpoint);
+    queryUrl.searchParams.forEach((value, key) => {
+      proxyUrl.searchParams.set(key, value);
+    });
+    requestUrl = /^https?:\/\//i.test(TMDB_PROXY_URL)
+      ? proxyUrl.toString()
+      : `${proxyUrl.pathname}${proxyUrl.search}`;
+  } else {
+    const url = new URL(`${TMDB_BASE_URL}${endpoint}`);
+    url.searchParams.set('api_key', TMDB_API_KEY);
+    queryUrl.searchParams.forEach((value, key) => {
+      url.searchParams.set(key, value);
+    });
+    requestUrl = url.toString();
+  }
+
   // request yang bisa di-cancel gak ikut dibagi, biar abort satu pemanggil
   // gak ikut ngebatalin pemanggil lain
-  if (signal) return requestTmdb(url, cacheKey, signal);
+  if (signal) return requestTmdb(requestUrl, cacheKey, signal);
 
   // endpoint yang sama dipanggil barengan (misal hero dan row trending di home)
   // cukup nembak sekali, pemanggil kedua nunggu promise yang lagi jalan
   if (!tmdbInflight.has(cacheKey)) {
-    const request = requestTmdb(url, cacheKey).finally(() => tmdbInflight.delete(cacheKey));
+    const request = requestTmdb(requestUrl, cacheKey).finally(() => tmdbInflight.delete(cacheKey));
     tmdbInflight.set(cacheKey, request);
   }
   return tmdbInflight.get(cacheKey);
@@ -85,7 +106,7 @@ async function tmdbFetch(endpoint, params = {}, signal) {
 const tmdbInflight = new Map();
 
 async function requestTmdb(url, cacheKey, signal) {
-  const response = await fetch(url.toString(), { signal });
+  const response = await fetch(String(url), { signal });
 
   if (!response.ok) {
     // dilempar sebagai error supaya bisa ditangkap dengan try/catch di pemanggil

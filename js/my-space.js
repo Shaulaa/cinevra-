@@ -5,12 +5,16 @@
 
 // DOM references
 let listsGrid, listDetailGrid, emptyState;
-let myListsHead, listDetailHead;
+let myListsHead, listDetailHead, backupRestoreSection;
 let createListBtn, emptyCreateBtn;
 let shareListBtn, editListBtn, backToListsBtn;
 let listDetailTitle, listDetailMeta;
 let currentView = 'grid'; // 'grid' or 'detail'
 let currentListId = null;
+
+// State untuk CSV import
+let csvAbortController = null;
+let csvPreviewState = null;
 
 /**
  * Init: setup DOM refs dan event listeners
@@ -21,6 +25,7 @@ function init() {
   emptyState = document.getElementById('emptyState');
   myListsHead = document.getElementById('myListsHead');
   listDetailHead = document.getElementById('listDetailHead');
+  backupRestoreSection = document.getElementById('backupRestoreSection');
   createListBtn = document.getElementById('createListBtn');
   emptyCreateBtn = document.getElementById('emptyCreateBtn');
   shareListBtn = document.getElementById('shareListBtn');
@@ -57,6 +62,8 @@ function init() {
       renderListDetail(currentListId);
     }
   });
+
+  initCsvImportSection();
 }
 
 /**
@@ -71,6 +78,7 @@ function renderListsGrid() {
   if (listDetailHead) listDetailHead.hidden = true;
   if (listsGrid) listsGrid.hidden = false;
   if (listDetailGrid) listDetailGrid.hidden = true;
+  if (backupRestoreSection) backupRestoreSection.hidden = false;
 
   const lists = getCustomLists();
 
@@ -231,6 +239,7 @@ async function renderListDetail(listId) {
   if (listsGrid) listsGrid.hidden = true;
   if (listDetailGrid) listDetailGrid.hidden = false;
   if (emptyState) emptyState.hidden = true;
+  if (backupRestoreSection) backupRestoreSection.hidden = true;
 
   // update header
   if (listDetailTitle) listDetailTitle.textContent = list.name;
@@ -369,6 +378,288 @@ async function handleDeleteList(listId) {
  */
 function handleShareList(listId) {
   openShareModal(listId);
+}
+
+/* =========================================================
+   BACKUP & RESTORE — IMPORT CSV (LETTERBOXD / IMDB)
+   ========================================================= */
+
+function initCsvImportSection() {
+  const fileInput = document.getElementById('csvImportFile');
+  if (!fileInput || typeof parseImportCsv !== 'function') return;
+
+  const noticeEl = document.getElementById('csvImportNotice');
+  const progressWrap = document.getElementById('csvImportProgress');
+  const progressText = document.getElementById('csvImportProgressText');
+  const barFill = document.getElementById('csvImportBarFill');
+  const cancelBtn = document.getElementById('csvImportCancelBtn');
+  const previewWrap = document.getElementById('csvImportPreview');
+  const formatBadge = document.getElementById('csvImportFormatBadge');
+  const matchedCountEl = document.getElementById('csvImportMatchedCount');
+  const unmatchedCountEl = document.getElementById('csvImportUnmatchedCount');
+  const sampleList = document.getElementById('csvImportSampleList');
+  const unmatchedDetails = document.getElementById('csvImportUnmatchedDetails');
+  const unmatchedSummary = document.getElementById('csvImportUnmatchedSummary');
+  const unmatchedList = document.getElementById('csvImportUnmatchedList');
+  const destWatchlist = document.getElementById('csvDestWatchlist');
+  const destList = document.getElementById('csvDestList');
+  const listNameWrap = document.getElementById('csvImportListNameWrap');
+  const listNameInput = document.getElementById('csvImportListName');
+  const personalCheckbox = document.getElementById('csvImportPersonal');
+  const errorEl = document.getElementById('csvImportError');
+  const applyBtn = document.getElementById('csvImportApplyBtn');
+  const resetBtn = document.getElementById('csvImportResetBtn');
+
+  function setNotice(text, isWarning = false) {
+    if (!noticeEl) return;
+    noticeEl.textContent = text || '';
+    noticeEl.hidden = !text;
+    noticeEl.classList.toggle('csv-import__notice--warn', Boolean(isWarning));
+  }
+
+  function setError(text) {
+    if (!errorEl) return;
+    errorEl.textContent = text || '';
+    errorEl.hidden = !text;
+  }
+
+  function resetUi(keepNotice = false) {
+    if (csvAbortController) {
+      csvAbortController.abort();
+      csvAbortController = null;
+    }
+    csvPreviewState = null;
+    fileInput.value = '';
+    if (!keepNotice) setNotice('');
+    setError('');
+    if (progressWrap) progressWrap.hidden = true;
+    if (previewWrap) previewWrap.hidden = true;
+    if (barFill) barFill.style.width = '0%';
+  }
+
+  function syncDestinationUi() {
+    const isList = Boolean(destList && destList.checked);
+    if (listNameWrap) listNameWrap.hidden = !isList;
+  }
+
+  if (destWatchlist) destWatchlist.addEventListener('change', syncDestinationUi);
+  if (destList) destList.addEventListener('change', syncDestinationUi);
+
+  if (cancelBtn) {
+    cancelBtn.addEventListener('click', () => {
+      if (csvAbortController) {
+        csvAbortController.abort();
+      }
+    });
+  }
+
+  if (resetBtn) {
+    resetBtn.addEventListener('click', () => resetUi(false));
+  }
+
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+
+    // batalkan proses sebelumnya kalau masih jalan
+    if (csvAbortController) csvAbortController.abort();
+    csvPreviewState = null;
+    setNotice('');
+    setError('');
+    if (previewWrap) previewWrap.hidden = true;
+
+    let text = '';
+    try {
+      text = await file.text();
+    } catch {
+      setNotice('Could not read the selected file. Please try again.', true);
+      fileInput.value = '';
+      return;
+    }
+
+    const parsed = parseImportCsv(text, { fileName: file.name });
+    if (parsed.error) {
+      setNotice(parsed.error, true);
+      fileInput.value = '';
+      return;
+    }
+
+    if (parsed.truncated) {
+      setNotice(
+        `This file has ${parsed.totalRows.toLocaleString()} rows. Only the first ${parsed.maxRows.toLocaleString()} rows will be matched and imported.`,
+        true
+      );
+    }
+
+    const total = parsed.entries.length;
+    if (progressWrap) progressWrap.hidden = false;
+    if (progressText) progressText.textContent = `Matching 0 of ${total}...`;
+    if (barFill) barFill.style.width = '0%';
+
+    const controller = new AbortController();
+    csvAbortController = controller;
+
+    const matchResult = await matchCsvEntries(parsed.entries, {
+      concurrency: 4,
+      signal: controller.signal,
+      onProgress: ({ completed, total: count }) => {
+        if (controller.signal.aborted) return;
+        if (progressText) progressText.textContent = `Matching ${completed} of ${count}...`;
+        if (barFill) {
+          const pct = count ? Math.round((completed / count) * 100) : 100;
+          barFill.style.width = `${pct}%`;
+        }
+      },
+    });
+
+    if (csvAbortController === controller) csvAbortController = null;
+    if (progressWrap) progressWrap.hidden = true;
+
+    if (matchResult.aborted) {
+      setNotice('Import cancelled.');
+      fileInput.value = '';
+      return;
+    }
+
+    csvPreviewState = {
+      parsed,
+      matched: matchResult.matched,
+      unmatched: matchResult.unmatched,
+    };
+
+    renderCsvPreview();
+  });
+
+  function renderCsvPreview() {
+    if (!csvPreviewState || !previewWrap) return;
+    const { parsed, matched, unmatched } = csvPreviewState;
+
+    const sourceLabel = parsed.format === 'letterboxd' ? 'Letterboxd' : 'IMDb';
+    const subLabel = parsed.subType
+      ? parsed.subType.charAt(0).toUpperCase() + parsed.subType.slice(1)
+      : 'CSV';
+    if (formatBadge) formatBadge.textContent = `${sourceLabel} · ${subLabel}`;
+    if (matchedCountEl) matchedCountEl.textContent = String(matched.length);
+    if (unmatchedCountEl) unmatchedCountEl.textContent = String(unmatched.length);
+
+    if (listNameInput) {
+      listNameInput.value = `${sourceLabel} Import`;
+    }
+    if (destWatchlist) destWatchlist.checked = true;
+    syncDestinationUi();
+
+    // render maksimal 8 contoh baris yang cocok pakai textContent (aman dari XSS)
+    if (sampleList) {
+      sampleList.replaceChildren();
+      const sampleRows = matched.slice(0, 8);
+      if (sampleRows.length === 0) {
+        const li = document.createElement('li');
+        li.className = 'csv-import__row csv-import__row--empty';
+        li.textContent = 'No titles from this file could be matched on TMDB.';
+        sampleList.appendChild(li);
+      } else {
+        sampleRows.forEach(({ entry, item }) => {
+          const li = document.createElement('li');
+          li.className = 'csv-import__row';
+
+          const main = document.createElement('span');
+          main.className = 'csv-import__row-title';
+          main.textContent = item.title;
+
+          const meta = document.createElement('span');
+          meta.className = 'csv-import__row-meta';
+          const parts = [
+            item.type === 'movie' ? 'Movie' : 'TV',
+            item.year || entry.year,
+            entry.rating ? `${entry.rating}/10` : '',
+            entry.watchedOn || '',
+          ].filter(Boolean);
+          meta.textContent = parts.join(' · ');
+
+          li.append(main, meta);
+          sampleList.appendChild(li);
+        });
+        if (matched.length > sampleRows.length) {
+          const more = document.createElement('li');
+          more.className = 'csv-import__row csv-import__row--more';
+          more.textContent = `+ ${matched.length - sampleRows.length} more matched titles`;
+          sampleList.appendChild(more);
+        }
+      }
+    }
+
+    if (unmatchedDetails && unmatchedList && unmatchedSummary) {
+      unmatchedDetails.hidden = unmatched.length === 0;
+      unmatchedDetails.open = false;
+      unmatchedSummary.textContent = `Show ${unmatched.length} unmatched ${unmatched.length === 1 ? 'title' : 'titles'}`;
+      unmatchedList.replaceChildren();
+      unmatched.slice(0, 50).forEach(({ entry }) => {
+        const li = document.createElement('li');
+        li.textContent = entry.year ? `${entry.title} (${entry.year})` : entry.title;
+        unmatchedList.appendChild(li);
+      });
+      if (unmatched.length > 50) {
+        const li = document.createElement('li');
+        li.textContent = `+ ${unmatched.length - 50} more`;
+        unmatchedList.appendChild(li);
+      }
+    }
+
+    if (applyBtn) {
+      applyBtn.disabled = matched.length === 0;
+      applyBtn.textContent = matched.length === 1
+        ? 'Import 1 title'
+        : `Import ${matched.length} titles`;
+    }
+
+    previewWrap.hidden = false;
+  }
+
+  if (applyBtn) {
+    applyBtn.addEventListener('click', async () => {
+      if (!csvPreviewState || !csvPreviewState.matched.length) return;
+      setError('');
+
+      const destination = destList && destList.checked ? 'list' : 'watchlist';
+      const listName = listNameInput ? listNameInput.value.trim() : '';
+      const importPersonal = Boolean(personalCheckbox && personalCheckbox.checked);
+
+      applyBtn.disabled = true;
+      const originalLabel = applyBtn.textContent;
+      applyBtn.textContent = 'Importing...';
+
+      try {
+        const result = await applyCsvImport(csvPreviewState.matched, {
+          destination,
+          listName,
+          importPersonal,
+        });
+
+        if (result.error) {
+          setError(result.error);
+          applyBtn.disabled = false;
+          applyBtn.textContent = originalLabel;
+          return;
+        }
+
+        const targetDesc = result.destination === 'list' && result.list
+          ? `list "${result.list.name}"`
+          : 'Watchlist';
+        const personalSuffix = result.personalUpdated
+          ? ` and merged ${result.personalUpdated} diary ${result.personalUpdated === 1 ? 'entry' : 'entries'}`
+          : '';
+        const summary = `Imported ${result.totalUnique} ${result.totalUnique === 1 ? 'title' : 'titles'} to ${targetDesc}${personalSuffix}.`;
+
+        resetUi(true);
+        setNotice(summary);
+        if (typeof showToast === 'function') showToast(summary);
+      } catch (error) {
+        setError(error?.message || 'Could not complete import. Please try again.');
+        applyBtn.disabled = false;
+        applyBtn.textContent = originalLabel;
+      }
+    });
+  }
 }
 
 // Initialize saat page load

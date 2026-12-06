@@ -51,16 +51,22 @@ async function generateListImage(list, template = 'minimal') {
   }
 
   const items = list.items.slice(0, layout.limit);
+  const ranked = Boolean(list.ranked);
   if (template === 'minimal') {
     const width = 148, gap = 18;
     const startX = 630 + (3 - items.length) * (width + gap) / 2;
-    await Promise.all(items.map((item, index) => drawPoster(ctx, item, startX + index * (width + gap), 172, width, 222, theme)));
+    await Promise.all(items.map(async (item, index) => {
+      const px = startX + index * (width + gap);
+      await drawPoster(ctx, item, px, 172, width, 222, theme);
+      if (ranked) drawRankBadge(ctx, px, 172, width, index + 1, theme);
+    }));
   } else if (template === 'detailed') {
     for (let index = 0; index < items.length; index++) {
       const item = items[index];
       const x = 60 + (index % 2) * 492;
       const y = 360 + Math.floor(index / 2) * 276;
       await drawPoster(ctx, item, x, y, 140, 210, theme);
+      if (ranked) drawRankBadge(ctx, x, y, 140, index + 1, theme);
       ctx.fillStyle = theme.text;
       ctx.font = `600 23px ${theme.body}`;
       const titleLines = drawImageText(ctx, item.title, x + 160, y + 32, 250, 31, 3);
@@ -78,13 +84,25 @@ async function generateListImage(list, template = 'minimal') {
     const gap = 16;
     const size = Math.min((960 - gap * (columns - 1)) / columns, (740 - gap * (rows - 1)) / rows);
     const startX = (canvas.width - columns * size - (columns - 1) * gap) / 2;
-    await Promise.all(items.map((item, index) => drawPoster(ctx, item, startX + (index % columns) * (size + gap), 240 + Math.floor(index / columns) * (size + gap), size, size, theme)));
+    await Promise.all(items.map(async (item, index) => {
+      const px = startX + (index % columns) * (size + gap);
+      const py = 240 + Math.floor(index / columns) * (size + gap);
+      await drawPoster(ctx, item, px, py, size, size, theme);
+      if (ranked) drawRankBadge(ctx, px, py, size, index + 1, theme);
+    }));
   } else if (items.length) {
     if (items.length === 1) {
       await drawPoster(ctx, items[0], 360, 320, 480, 720, theme);
+      if (ranked) drawRankBadge(ctx, 360, 320, 480, 1, theme);
     } else {
       await drawPoster(ctx, items[0], 104, 320, 480, 720, theme);
-      await Promise.all(items.slice(1).map((item, index) => drawPoster(ctx, item, 608 + (index % 2) * 256, 320 + Math.floor(index / 2) * 372, 232, 348, theme)));
+      if (ranked) drawRankBadge(ctx, 104, 320, 480, 1, theme);
+      await Promise.all(items.slice(1).map(async (item, index) => {
+        const px = 608 + (index % 2) * 256;
+        const py = 320 + Math.floor(index / 2) * 372;
+        await drawPoster(ctx, item, px, py, 232, 348, theme);
+        if (ranked) drawRankBadge(ctx, px, py, 232, index + 2, theme);
+      }));
     }
   }
 
@@ -158,6 +176,38 @@ async function drawPoster(ctx, item, x, y, width, height, theme) {
     ctx.textBaseline = 'alphabetic';
     drawImageText(ctx, item.title, x + width / 2, y + height * 0.7, width - 24, width / 9, 2);
   }
+  ctx.restore();
+}
+
+// Badge peringkat #1, #2, ... di pojok kiri atas poster untuk ranked list.
+function drawRankBadge(ctx, x, y, posterWidth, rank, theme) {
+  const label = `#${rank}`;
+  const fontSize = Math.max(15, Math.min(28, Math.round(posterWidth * 0.13)));
+  const inset = Math.max(8, Math.round(posterWidth * 0.05));
+  const padX = Math.max(8, Math.round(fontSize * 0.55));
+  const badgeHeight = Math.round(fontSize * 1.65);
+
+  ctx.save();
+  ctx.font = `700 ${fontSize}px ${theme.body}`;
+  const textWidth = ctx.measureText(label).width;
+  const badgeWidth = Math.max(badgeHeight, Math.ceil(textWidth + padX * 2));
+  const bx = x + inset;
+  const by = y + inset;
+
+  ctx.beginPath();
+  ctx.roundRect(bx, by, badgeWidth, badgeHeight, 999);
+  ctx.fillStyle = rank <= 3 ? theme.gold : 'rgba(10, 10, 13, 0.86)';
+  ctx.fill();
+  if (rank > 3) {
+    ctx.strokeStyle = theme.gold;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = rank <= 3 ? theme.bg : theme.gold;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, bx + badgeWidth / 2, by + badgeHeight / 2 + 1);
   ctx.restore();
 }
 

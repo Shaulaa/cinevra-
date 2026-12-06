@@ -11,6 +11,8 @@ async function as(user, role = 'authenticated') {
   await db.exec(`set role ${role}`);
 }
 const feed = async (kind = 'all', mine = false, time = null, id = null, limit = 12) => (await db.query('select public.community_feed($1,$2,$3,$4,$5) as data', [kind, mine, time, id, limit])).rows[0].data;
+const authorProfile = async authorKey => (await db.query('select public.community_author_profile($1) as data', [authorKey])).rows[0].data;
+const authorPosts = async (authorKey, kind = 'all', time = null, id = null, limit = 12) => (await db.query('select public.community_author_posts($1,$2,$3,$4,$5) as data', [authorKey, kind, time, id, limit])).rows[0].data;
 const publish = async (kind = 'review', source = 'movie:1', items = [item]) => (await db.query('select public.community_publish($1,$2,$3,$4,$5,$6,$7::jsonb,$8) as id', [kind, source, 'Film Lover', 'A great watch', 'A short public review', 9, JSON.stringify(items), true])).rows[0].id;
 (async () => {
   try {
@@ -84,6 +86,48 @@ const publish = async (kind = 'review', source = 'movie:1', items = [item]) => (
     const rls = await db.query("select relrowsecurity from pg_class where relname in ('community_posts','community_likes','community_reports')");
     assert.equal(rls.rows.length, 3);
     assert.ok(rls.rows.every(row => row.relrowsecurity));
+    // Uji migrasi profil publik (backfill, privasi author_key, RPC profil & postingan penulis, dan rollback).
+    await db.exec(fs.readFileSync('supabase/migrations/202612060001_community_profiles.sql', 'utf8'));
+    const profileRls = await db.query("select relrowsecurity from pg_class where relname = 'community_profiles'");
+    assert.equal(profileRls.rows[0].relrowsecurity, true);
+    await as(b);
+    await assert.rejects(db.query('select * from public.community_profiles'), /permission denied/);
+    const feedWithKey = await feed();
+    assert.equal(feedWithKey.length, 1, 'Reported post remains hidden for reporter');
+    const authorKey = feedWithKey[0].author_key;
+    assert.match(authorKey, /^[0-9a-f-]{36}$/i);
+    assert.notEqual(authorKey, a, 'Public author_key must never equal auth.users.id');
+    assert.equal('user_id' in feedWithKey[0], false);
+    const profile = await authorProfile(authorKey);
+    assert.equal(profile.author_key, authorKey);
+    assert.equal(profile.display_name, 'Film Lover');
+    assert.equal(profile.review_count, 1);
+    assert.equal(profile.list_count, 1);
+    assert.ok(profile.member_since);
+    assert.equal('user_id' in profile, false);
+    assert.equal(JSON.stringify(profile).includes(a), false);
+    await as(null, 'anon');
+    const anonProfile = await authorProfile(authorKey);
+    assert.equal(anonProfile.display_name, 'Film Lover');
+    assert.equal(await authorProfile('00000000-0000-4000-8000-000000000099'), null);
+    const page1 = await authorPosts(authorKey, 'all', null, null, 1);
+    assert.equal(page1.length, 1);
+    assert.equal(page1[0].id, listId);
+    assert.equal(page1[0].author_key, authorKey);
+    assert.equal(page1[0].source_key, null);
+    assert.equal('user_id' in page1[0], false);
+    const page2 = await authorPosts(authorKey, 'all', page1[0].created_at, page1[0].id, 1);
+    assert.equal(page2.length, 1);
+    assert.equal(page2[0].id, id);
+    assert.equal((await authorPosts(authorKey, 'review')).length, 1);
+    await db.exec('reset role');
+    await db.exec(fs.readFileSync('supabase/rollback/202612060001_community_profiles.sql', 'utf8'));
+    await as(null, 'anon');
+    await assert.rejects(authorProfile(authorKey), /permission denied/);
+    await assert.rejects(authorPosts(authorKey), /permission denied/);
+    assert.equal('author_key' in (await feed())[0], false);
+    await db.exec('reset role');
+    assert.equal((await db.query('select count(*) from public.community_profiles')).rows[0].count, 1, 'Rollback keeps community_profiles mapping');
     await db.exec(fs.readFileSync('supabase/rollback/202610200001_community.sql', 'utf8'));
     await as(null, 'anon');
     await assert.rejects(feed(), /permission denied/);

@@ -24,7 +24,7 @@ const nodes = new Map();
 const storage = new Map();
 const events = {};
 const node = id => {
-  if (!nodes.has(id)) nodes.set(id, new Element(['diaryYear', 'diaryType', 'diaryOrder'].includes(id) ? 'select' : 'div'));
+  if (!nodes.has(id)) nodes.set(id, new Element(['diaryYear', 'diaryType', 'diaryReleaseDecade', 'diaryRating', 'diaryRuntime', 'diaryOrder'].includes(id) ? 'select' : 'div'));
   return nodes.get(id);
 };
 node('diaryType').value = 'all';
@@ -38,7 +38,7 @@ const fetchTitle = async id => {
   await new Promise(resolve => setImmediate(resolve));
   active--;
   if (failNetwork) throw Error('offline');
-  return { title: `Recovered title ${id}`, name: `Recovered series ${id}`, poster_path: '/poster.jpg', release_date: '2020-01-01', first_air_date: '2021-01-01' };
+  return { title: `Recovered title ${id}`, name: `Recovered series ${id}`, poster_path: '/poster.jpg', release_date: '2020-01-01', first_air_date: '2021-01-01', runtime: id === 1 ? 116 : 135, episode_run_time: [50] };
 };
 const context = vm.createContext({
   document: { addEventListener() {}, getElementById: node, createElement: tag => new Element(tag), createElementNS: (namespace, tag) => new Element(tag) },
@@ -95,6 +95,35 @@ storage.set('cinevra_recently_viewed', '{broken');
   node('diaryType').trigger('change');
   assert.equal(rows().length, 1);
   node('diaryReset').trigger('click');
+
+  // Filter baru: release decade, rating range, dan runtime (lazy-fetch tanpa blokir render)
+  node('diaryReleaseDecade').value = '2010s';
+  node('diaryReleaseDecade').trigger('change');
+  assert.equal(rows().length, 1);
+  assert.match(text(rows()[0]), /<b>Arrival<\/b>/);
+  node('diaryReset').trigger('click');
+
+  node('diaryRating').value = '9-10';
+  node('diaryRating').trigger('change');
+  assert.equal(rows().length, 1);
+  assert.match(text(rows()[0]), /<b>Arrival<\/b>/);
+  node('diaryReset').trigger('click');
+
+  node('diaryRuntime').value = 'short';
+  node('diaryRuntime').trigger('change');
+  await flush();
+  assert.equal(rows().length, 1);
+  assert.match(text(rows()[0]), /A series/);
+  node('diaryRuntime').value = 'medium';
+  node('diaryRuntime').trigger('change');
+  assert.equal(rows().length, 1);
+  assert.match(text(rows()[0]), /<b>Arrival<\/b>/);
+  node('diaryRuntime').value = 'long';
+  node('diaryRuntime').trigger('change');
+  assert.equal(rows().length, 1);
+  assert.match(text(rows()[0]), /Recovered title 3/);
+  node('diaryReset').trigger('click');
+  assert.equal(rows().length, 3);
 
   storage.set('cinevra_personal', '{broken');
   events.storage({ key: 'cinevra_personal' });

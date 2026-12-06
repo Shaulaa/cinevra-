@@ -1,10 +1,29 @@
+function extractPersonalRuntime(type, details) {
+  if (!details || typeof details !== 'object') return null;
+  if (type === 'movie') {
+    return Number.isFinite(details.runtime) && details.runtime > 0 ? Math.round(details.runtime) : null;
+  }
+  const epTimes = Array.isArray(details.episode_run_time)
+    ? details.episode_run_time.filter(n => Number.isFinite(n) && n > 0)
+    : [];
+  if (epTimes.length) {
+    return Math.round(epTimes.reduce((sum, n) => sum + n, 0) / epTimes.length);
+  }
+  const lastEp = details.last_episode_to_air?.runtime;
+  return Number.isFinite(lastEp) && lastEp > 0 ? Math.round(lastEp) : null;
+}
+
 function normalizeDiaryItem(item) {
   if (!item || typeof item.title !== 'string' || !item.title.trim()) return null;
-  return {
+  const normalized = {
     title: item.title.trim().slice(0, 300),
     posterPath: typeof item.posterPath === 'string' && /^\/[a-zA-Z0-9_-]+\.(jpg|png|webp)$/i.test(item.posterPath) ? item.posterPath : null,
     year: /^\d{4}$/.test(String(item.year || '')) ? String(item.year) : '',
   };
+  if (Number.isInteger(item.runtime) && item.runtime > 0 && item.runtime <= 2000) {
+    normalized.runtime = item.runtime;
+  }
+  return normalized;
 }
 
 function normalizePersonalRecord(record) {
@@ -83,7 +102,12 @@ function initPersonalDetails(item, details) {
     try {
       await savePersonalRecord(item.type, item.id, {
         rating: rating.value ? Number(rating.value) : '', watchedOn: date.value, note: note.value.trim(),
-        item: normalizeDiaryItem({ title: item.title, posterPath: item.posterPath, year: (item.releaseDate || '').slice(0, 4) }),
+        item: normalizeDiaryItem({
+          title: item.title,
+          posterPath: item.posterPath,
+          year: (item.releaseDate || '').slice(0, 4),
+          runtime: extractPersonalRuntime(item.type, details),
+        }),
       });
       status.textContent = typeof CinevraCloud !== 'undefined' && CinevraCloud.state().user ? 'Saved to your account' : 'Saved on this browser';
       form.dataset && (form.dataset.dirty = 'false');

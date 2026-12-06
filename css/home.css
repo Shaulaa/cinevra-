@@ -251,6 +251,124 @@
   padding-bottom: 60px;
 }
 
+/* ---------- COMING UP FROM YOUR WATCHLIST ---------- */
+.coming-up-row {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+}
+
+.coming-up-tile {
+  flex: 0 0 280px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color var(--transition), background var(--transition), transform var(--transition);
+}
+
+.coming-up-tile:hover {
+  border-color: var(--accent-gold);
+  background: var(--surface-hover);
+  transform: translateY(-2px);
+}
+
+.coming-up-tile__poster {
+  width: 50px;
+  height: 75px;
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--bg-elevated);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 20px;
+  color: var(--accent-gold);
+}
+
+.coming-up-tile__poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.coming-up-tile__body {
+  min-width: 0;
+  flex: 1;
+}
+
+.coming-up-tile__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+
+.coming-up-tile__countdown {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(227, 179, 65, 0.14);
+  border: 1px solid rgba(227, 179, 65, 0.45);
+  color: var(--accent-gold-soft);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.coming-up-tile__countdown.is-soon {
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: var(--bg);
+}
+
+.coming-up-tile__ep {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.coming-up-tile__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 2px;
+}
+
+.coming-up-tile__date {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 640px) {
+  .coming-up-tile {
+    flex-basis: 248px;
+  }
+}
+
 /* ---------- BROWSE BY GENRE ---------- */
 .genre-chip-row {
   display: flex;

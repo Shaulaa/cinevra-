@@ -43,10 +43,27 @@
     }
     return data;
   }
-  function createStore({ storage, client, notify = () => {} }) {
-    let cache = empty(), user = null, phase = client ? 'loading' : 'ready', epoch = 0, busy = false, refreshing = false;
-    const state = () => ({ user, phase, busy, refreshing, configured: Boolean(client) });
+  function createStore({ storage, client, notify = () => {}, snapshotStorage = null, isOnline = () => (typeof navigator === 'undefined' ? true : navigator.onLine !== false) }) {
+    let cache = empty(), user = null, phase = client ? 'loading' : 'ready', epoch = 0, busy = false, refreshing = false, offline = false;
+    const state = () => ({ user, phase, busy, refreshing, offline, configured: Boolean(client) });
     const emit = () => notify(state());
+    // simpan snapshot terakhir per akun di browser biar waktu offline koleksi tetap kebaca (read-only)
+    const snapshotKey = userId => `cinevra_cloud_snapshot:${userId}`;
+    function saveSnapshot(userId, data) {
+      if (!snapshotStorage || !userId) return;
+      try { snapshotStorage.setItem(snapshotKey(userId), JSON.stringify({ savedAt: Date.now(), data })); } catch {}
+    }
+    function loadSnapshot(userId) {
+      if (!snapshotStorage || !userId) return null;
+      try {
+        const raw = snapshotStorage.getItem(snapshotKey(userId));
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        const snap = parsed && parsed.data;
+        if (!snap || !Array.isArray(snap.cinevra_watchlist) || !Array.isArray(snap.cinevra_lists) || !snap.cinevra_personal || Array.isArray(snap.cinevra_personal) || typeof snap.cinevra_personal !== 'object') return null;
+        return copy(snap);
+      } catch { return null; }
+    }
     async function hydrate(expected = epoch) {
       const tables = ['watchlist_items', 'custom_lists', 'custom_list_items', 'personal_reviews', 'watched_episodes'];
       const owner = user.id;
@@ -78,14 +95,27 @@
       }
       cache = data;
       phase = 'ready';
+      offline = false;
+      saveSnapshot(owner, data);
       emit();
     }
     async function setUser(next) {
       const current = ++epoch;
-      cache = empty(); user = next; phase = next ? 'loading' : 'ready'; emit();
+      cache = empty(); user = next; phase = next ? 'loading' : 'ready'; offline = false; emit();
       if (next) {
+        if (!isOnline()) {
+          const snap = loadSnapshot(next.id);
+          if (snap) { cache = snap; phase = 'ready'; offline = true; emit(); return; }
+        }
         try { await hydrate(current); }
-        catch (error) { if (current === epoch) { phase = 'error'; emit(); } throw error; }
+        catch (error) {
+          if (current === epoch) {
+            const snap = loadSnapshot(next.id);
+            if (snap) { cache = snap; phase = 'ready'; offline = true; emit(); return; }
+            phase = 'error'; offline = false; emit();
+          }
+          throw error;
+        }
       }
     }
     function guest() {
@@ -108,6 +138,7 @@
           catch { throw failure('Could not save. Browser storage is unavailable or full.'); }
         }
         return (async () => {
+          if (offline) throw failure("You're offline. Reconnect to save changes.");
           if (phase !== 'ready' || !user) throw failure('Your account library is not ready.');
           if (busy) throw failure('Another change is being saved. Please wait.');
           const current = epoch;
@@ -121,6 +152,7 @@
             }
             if (current !== epoch) throw failure('The account changed before this operation completed.');
             cache = next;
+            saveSnapshot(user.id, next);
           } finally { busy = false; emit(); }
         })();
       },
@@ -131,10 +163,18 @@
         const before = JSON.stringify(cache);
         busy = true; refreshing = true; emit();
         try { await hydrate(current); return JSON.stringify(cache) !== before; }
-        catch (error) { if (current === epoch) { phase = 'error'; emit(); } throw error; }
+        catch (error) {
+          if (current === epoch) {
+            const snap = loadSnapshot(user.id);
+            if (snap) { cache = snap; phase = 'ready'; offline = true; emit(); return false; }
+            phase = 'error'; offline = false; emit();
+          }
+          throw error;
+        }
         finally { busy = false; refreshing = false; emit(); }
       },
       async importGuest() {
+        if (offline) throw failure("You're offline. Reconnect to import your guest collection.");
         if (!user || phase !== 'ready' || busy) throw failure('Sign in and load your account before importing.');
         const data = guest(), current = epoch;
         busy = true; emit();
@@ -145,7 +185,7 @@
           await hydrate(current);
         } finally { busy = false; emit(); }
       },
-      fail() { ++epoch; cache = empty(); phase = 'error'; emit(); },
+      fail() { ++epoch; cache = empty(); phase = 'error'; offline = false; emit(); },
     };
   }
   root.CinevraStoreFactory = { createStore, changes, validateGuest };
@@ -164,7 +204,8 @@
       client = root.supabase.createClient(url.href, config.SUPABASE_PUBLISHABLE_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: false, persistSession: true, autoRefreshToken: true } });
     } catch { configError = true; }
   }
-  const store = createStore({ storage: { getItem: key => root.localStorage.getItem(key), setItem: (key, value) => root.localStorage.setItem(key, value) }, client, notify: () => root.dispatchEvent(new CustomEvent('library:state')) });
+  const localStore = { getItem: key => root.localStorage.getItem(key), setItem: (key, value) => root.localStorage.setItem(key, value) };
+  const store = createStore({ storage: localStore, snapshotStorage: localStore, client, notify: () => root.dispatchEvent(new CustomEvent('library:state')) });
   let ready;
   if (configError) { store.fail(); ready = Promise.resolve(); }
   else if (!client) ready = Promise.resolve();
@@ -224,6 +265,14 @@
     }
     catch { mount(); } finally { refreshing = false; lastSync = Date.now(); }
   });
+  root.addEventListener('online', async () => {
+    if (!store.state().user || !store.state().offline || store.state().busy) return;
+    try {
+      const changed = await store.refresh();
+      if (changed && !document.querySelector('form[data-dirty="true"], dialog[open]')) root.dispatchEvent(new CustomEvent('library:refresh'));
+      else mount();
+    } catch { mount(); }
+  });
   // Koleksi tamu sengaja tidak dihapus setelah impor, jadi banner perlu tanda
   // "sudah ditangani" per akun. Tandanya sidik isi koleksi, kalau koleksi tamu
   // berubah lagi banner muncul lagi.
@@ -247,6 +296,7 @@
     const state = store.state();
     document.body.dataset.libraryState = state.phase;
     document.body.dataset.libraryBusy = String(state.busy);
+    document.body.dataset.libraryOffline = String(Boolean(state.offline));
     document.querySelector('main')?.setAttribute('aria-busy', String(state.phase === 'loading'));
     const slot = document.getElementById('accountSlot');
     if (slot) {
@@ -288,6 +338,10 @@
     } else if (state.phase === 'error') {
       const message = document.createElement('span'); message.textContent = configError ? 'Account configuration is unavailable. Your local collection has not been changed.' : 'Your account library could not be loaded. Your local collection has not been changed.';
       const retry = document.createElement('button'); retry.type = 'button'; retry.textContent = 'Retry'; retry.addEventListener('click', () => location.reload()); banner.append(message, retry);
+    } else if (state.offline) {
+      const message = document.createElement('span'); message.textContent = "You're offline. Showing your last synced collection.";
+      const retry = document.createElement('button'); retry.type = 'button'; retry.textContent = 'Retry'; retry.addEventListener('click', () => location.reload());
+      banner.append(message, retry);
     } else if (state.user && !/account|auth-callback/.test(location.pathname)) {
       try {
         const data = store.guest();

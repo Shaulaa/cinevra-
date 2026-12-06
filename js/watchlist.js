@@ -9,10 +9,20 @@
 
 let activeFilter = 'all'; // 'all' | 'movie' | 'tv'
 let activeStatus = 'all'; // 'all' | 'watched' | 'unwatched'
+let activeDecade = 'all'; // 'all' | '2020s' | '2010s' | '2000s' | '1990s' | 'older'
+let activePersonalRating = 'all'; // 'all' | '8+' | '6+' | 'unrated'
+let activeRuntime = 'all'; // 'all' | 'short' | 'medium' | 'long'
 let activeSort = 'added-desc';
 let searchQuery = '';
 const DEFAULT_LIST_ID = 'watchlist';
 let activeListId = DEFAULT_LIST_ID;
+
+const RUNTIME_CACHE_KEY = 'cinevra_runtime_cache';
+const runtimeCache = loadRuntimeCache();
+let runtimeFetchToken = 0;
+let draggedItemKey = null;
+let comingUpEntries = [];
+let comingUpLoaded = false;
 
 CinevraCloud.boot( () => {
   const requested = new URLSearchParams(window.location.search).get('list');
@@ -24,7 +34,182 @@ CinevraCloud.boot( () => {
   bindControls();
   bindListActions();
   bindShareButton();
+
+  // muat hitung mundur upcoming di background biar render awal tetap instan
+  loadComingUpSection();
+  window.addEventListener('watchlist:change', () => {
+    loadComingUpSection();
+  });
 });
+
+function loadRuntimeCache() {
+  const map = new Map();
+  try {
+    const raw = sessionStorage.getItem(RUNTIME_CACHE_KEY);
+    if (!raw) return map;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      Object.entries(parsed).forEach(([key, value]) => {
+        map.set(key, typeof value === 'number' ? value : null);
+      });
+    }
+  } catch {
+    // sessionStorage penuh atau diblokir, cukup pakai cache memori
+  }
+  return map;
+}
+
+function persistRuntimeCache() {
+  try {
+    sessionStorage.setItem(RUNTIME_CACHE_KEY, JSON.stringify(Object.fromEntries(runtimeCache)));
+  } catch {
+    // abaikan jika sessionStorage penuh
+  }
+}
+
+function readPersonalRating(item) {
+  if (typeof getPersonalRecord === 'function') {
+    const record = getPersonalRecord(item.type, item.id);
+    return record ? record.rating : '';
+  }
+  if (typeof getPersonalEntry === 'function') {
+    const entry = getPersonalEntry(item.type, item.id);
+    return entry ? entry.rating : '';
+  }
+  return '';
+}
+
+function getCachedRuntime(item) {
+  const key = getLibraryItemKey(item);
+  return runtimeCache.has(key) ? runtimeCache.get(key) : null;
+}
+
+/**
+ * Ambil durasi TMDB secara malas (hanya saat filter runtime dipakai)
+ * dengan concurrency terbatas supaya tidak membebani browser.
+ */
+async function ensureRuntimesForItems(items) {
+  const missing = items.filter((item) => !runtimeCache.has(getLibraryItemKey(item)));
+  const statusEl = document.getElementById('watchlistFilterStatus');
+  if (missing.length === 0) {
+    if (statusEl) statusEl.hidden = true;
+    return;
+  }
+
+  const token = ++runtimeFetchToken;
+  if (statusEl) {
+    statusEl.textContent = `Loading runtimes for ${missing.length} ${missing.length === 1 ? 'title' : 'titles'}...`;
+    statusEl.hidden = false;
+  }
+
+  await mapWithConcurrency(missing, 4, async (item) => {
+    const details = item.type === 'movie'
+      ? await fetchMovieDetails(item.id)
+      : await fetchTVDetails(item.id);
+    const minutes = extractRuntimeMinutes(item.type, details);
+    runtimeCache.set(getLibraryItemKey(item), minutes);
+    return minutes;
+  });
+
+  // tandai item yang gagal fetch sebagai null supaya tidak di-fetch berulang kali
+  missing.forEach((item) => {
+    const key = getLibraryItemKey(item);
+    if (!runtimeCache.has(key)) runtimeCache.set(key, null);
+  });
+  persistRuntimeCache();
+
+  if (token !== runtimeFetchToken) return;
+  if (statusEl) statusEl.hidden = true;
+  if (activeRuntime !== 'all') renderWatchlistPage();
+}
+
+/**
+ * Muat section "Coming Up" dari watchlist utama tanpa menghambat render awal.
+ */
+async function loadComingUpSection() {
+  const section = document.getElementById('comingUpSection');
+  if (!section || typeof fetchUpcomingCountdowns !== 'function') return;
+
+  try {
+    const watchlist = getWatchlist();
+    comingUpEntries = await fetchUpcomingCountdowns(watchlist, { concurrency: 4 });
+    comingUpLoaded = true;
+    renderComingUpSection();
+  } catch {
+    comingUpEntries = [];
+    comingUpLoaded = true;
+    renderComingUpSection();
+  }
+}
+
+function renderComingUpSection() {
+  const section = document.getElementById('comingUpSection');
+  const listEl = document.getElementById('comingUpList');
+  if (!section || !listEl) return;
+
+  if (!isDefaultList() || !comingUpLoaded || comingUpEntries.length === 0) {
+    section.hidden = true;
+    listEl.innerHTML = '';
+    return;
+  }
+
+  section.hidden = false;
+  listEl.innerHTML = '';
+
+  comingUpEntries.forEach((entry) => {
+    const card = document.createElement('a');
+    card.className = 'coming-up__card';
+    card.href = `detail.html?id=${entry.id}&type=${entry.type}`;
+
+    const thumb = document.createElement('div');
+    thumb.className = 'coming-up__poster';
+    const posterUrl = entry.posterPath ? getImageUrl(entry.posterPath, 'posterTiny') : null;
+    if (posterUrl) {
+      const img = document.createElement('img');
+      img.src = posterUrl;
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      attachImageFallback(img);
+      thumb.appendChild(img);
+    } else {
+      thumb.textContent = Array.from(entry.title || '?')[0];
+    }
+
+    const info = document.createElement('div');
+    info.className = 'coming-up__info';
+
+    const badgeRow = document.createElement('div');
+    badgeRow.className = 'coming-up__badges';
+
+    const countdownPill = document.createElement('span');
+    countdownPill.className = `coming-up__countdown${entry.daysUntil <= 1 ? ' is-soon' : ''}`;
+    countdownPill.textContent = entry.countdownText;
+    badgeRow.appendChild(countdownPill);
+
+    if (entry.episodeLabel) {
+      const epPill = document.createElement('span');
+      epPill.className = 'coming-up__episode';
+      epPill.textContent = entry.episodeLabel;
+      badgeRow.appendChild(epPill);
+    }
+
+    const title = document.createElement('h3');
+    title.className = 'coming-up__name';
+    title.textContent = entry.title;
+
+    const meta = document.createElement('p');
+    meta.className = 'coming-up__date';
+    const formattedDate = typeof formatReleaseDate === 'function' ? formatReleaseDate(entry.date) : entry.date;
+    meta.textContent = entry.type === 'movie'
+      ? `Movie release \u00b7 ${formattedDate}`
+      : formattedDate;
+
+    info.append(badgeRow, title, meta);
+    card.append(thumb, info);
+    listEl.appendChild(card);
+  });
+}
 
 function isDefaultList() {
   return activeListId === DEFAULT_LIST_ID;
@@ -54,7 +239,9 @@ function switchList(listId) {
   history.replaceState(null, '', url);
 
   renderListSwitcher();
+  renderComingUpSection();
   renderWatchlistPage();
+  if (activeRuntime !== 'all') ensureRuntimesForItems(getActiveItems());
 }
 
 /**
@@ -113,9 +300,27 @@ function handleCreateList() {
 }
 
 /**
- * Tombol Rename dan Delete di header, cuma tampil untuk daftar buatan user.
+ * Tombol Ranked list, Rename, dan Delete di header, cuma tampil untuk daftar buatan user.
  */
 function bindListActions() {
+  const rankedToggle = document.getElementById('rankedListToggle');
+  if (rankedToggle) {
+    rankedToggle.addEventListener('click', async () => {
+      const lists = getCustomLists();
+      const list = lists.find((l) => l.id === activeListId);
+      if (!list) return;
+
+      list.ranked = !list.ranked;
+      try {
+        await saveCustomLists(lists);
+        showToast(list.ranked ? 'Ranked list enabled' : 'Ranked list turned off');
+        renderWatchlistPage();
+      } catch (error) {
+        showToast(error.message || 'Could not update list setting.');
+      }
+    });
+  }
+
   document.getElementById('renameListBtn').addEventListener('click', () => {
     const list = getCustomList(activeListId);
     if (!list) return;
@@ -204,12 +409,15 @@ function bindTabs() {
 }
 
 /**
- * Menghubungkan kotak search, dropdown status/sort, dan tombol Clear All.
+ * Menghubungkan kotak search, dropdown status/decade/rating/runtime/sort, dan tombol Clear All.
  */
 function bindControls() {
   const searchInput = document.getElementById('watchlistSearchInput');
   const clearSearchBtn = document.getElementById('watchlistSearchClearBtn');
   const statusFilter = document.getElementById('watchlistStatusFilter');
+  const decadeFilter = document.getElementById('watchlistDecadeFilter');
+  const ratingFilter = document.getElementById('watchlistRatingFilter');
+  const runtimeFilter = document.getElementById('watchlistRuntimeFilter');
   const sortFilter = document.getElementById('watchlistSortFilter');
   const clearAllBtn = document.getElementById('watchlistClearAllBtn');
 
@@ -234,12 +442,101 @@ function bindControls() {
     renderWatchlistPage();
   });
 
+  if (decadeFilter) {
+    decadeFilter.addEventListener('change', () => {
+      activeDecade = decadeFilter.value;
+      renderWatchlistPage();
+    });
+  }
+
+  if (ratingFilter) {
+    ratingFilter.addEventListener('change', () => {
+      activePersonalRating = ratingFilter.value;
+      renderWatchlistPage();
+    });
+  }
+
+  if (runtimeFilter) {
+    runtimeFilter.addEventListener('change', () => {
+      activeRuntime = runtimeFilter.value;
+      if (activeRuntime !== 'all') {
+        ensureRuntimesForItems(getActiveItems());
+      } else {
+        const statusEl = document.getElementById('watchlistFilterStatus');
+        if (statusEl) statusEl.hidden = true;
+      }
+      renderWatchlistPage();
+    });
+  }
+
   sortFilter.addEventListener('change', () => {
     activeSort = sortFilter.value;
     renderWatchlistPage();
   });
 
   clearAllBtn.addEventListener('click', handleClearAll);
+}
+
+function getFilteredItems(list) {
+  return filterWatchlistItems(
+    list,
+    {
+      type: activeFilter,
+      status: isDefaultList() ? activeStatus : 'all',
+      search: searchQuery,
+      decade: activeDecade,
+      personalRating: activePersonalRating,
+      runtime: activeRuntime,
+    },
+    {
+      getPersonalRating: readPersonalRating,
+      getRuntime: getCachedRuntime,
+    }
+  );
+}
+
+async function persistReorderedList(nextItems) {
+  if (isDefaultList()) {
+    await saveWatchlist(nextItems);
+    return;
+  }
+  const lists = getCustomLists();
+  const target = lists.find((l) => l.id === activeListId);
+  if (!target) return;
+  target.items = nextItems;
+  await saveCustomLists(lists);
+}
+
+async function handleMoveItem(itemKey, direction, visibleKeys, focusDirection) {
+  const list = getActiveItems();
+  const next = shiftListItem(list, itemKey, direction, visibleKeys);
+  if (!next) return;
+  try {
+    await persistReorderedList(next);
+    renderWatchlistPage();
+    // kembalikan fokus ke tombol geser pada kartu yang sama biar navigasi keyboard nyaman
+    const selector = `.movie-card[data-item-key="${itemKey}"] .movie-card__reorder-btn[data-dir="${focusDirection}"]`;
+    const btn = document.querySelector(selector);
+    if (btn && !btn.disabled) btn.focus();
+    else {
+      const fallback = document.querySelector(`.movie-card[data-item-key="${itemKey}"] .movie-card__reorder-btn:not(:disabled)`);
+      if (fallback) fallback.focus();
+    }
+  } catch (error) {
+    showToast(error.message || 'Could not reorder this list.');
+  }
+}
+
+async function handleDropReorder(fromKey, toKey) {
+  const list = getActiveItems();
+  const next = reorderListItems(list, fromKey, toKey);
+  if (!next) return;
+  try {
+    await persistReorderedList(next);
+    renderWatchlistPage();
+  } catch (error) {
+    showToast(error.message || 'Could not reorder this list.');
+  }
 }
 
 /**
@@ -278,6 +575,16 @@ function renderWatchlistPage() {
   // status "sudah ditonton" cuma ada di watchlist utama
   document.getElementById('watchlistStatusFilter').hidden = Boolean(customList);
 
+  // sinkronkan tombol toggle Ranked list untuk custom list
+  const rankedToggle = document.getElementById('rankedListToggle');
+  if (rankedToggle && customList) {
+    const isRanked = Boolean(customList.ranked);
+    rankedToggle.classList.toggle('is-active', isRanked);
+    rankedToggle.setAttribute('aria-pressed', String(isRanked));
+    const labelEl = document.getElementById('rankedListToggleText');
+    if (labelEl) labelEl.textContent = isRanked ? 'Ranked: On' : 'Ranked list';
+  }
+
   // update angka di tiap tab (angkanya tetap berdasarkan tipe saja,
   // gak ikut kepengaruh status/search, biar tab tetap jadi acuan total)
   document.getElementById('countAll').textContent = list.length;
@@ -286,23 +593,12 @@ function renderWatchlistPage() {
 
   document.getElementById('watchlistSubtitle').textContent =
     list.length > 0
-      ? `${list.length} ${list.length === 1 ? 'title' : 'titles'} saved`
+      ? `${list.length} ${list.length === 1 ? 'title' : 'titles'} saved${customList && customList.ranked ? ' \u00b7 Ranked' : ''}`
       : customList
         ? 'Movies and TV shows you put in this list'
         : 'Movies and TV shows you saved';
 
-  let filtered = activeFilter === 'all' ? list : list.filter((i) => i.type === activeFilter);
-
-  if (activeStatus === 'watched') {
-    filtered = filtered.filter((i) => i.watched);
-  } else if (activeStatus === 'unwatched') {
-    filtered = filtered.filter((i) => !i.watched);
-  }
-
-  if (searchQuery) {
-    filtered = filtered.filter((i) => i.title.toLowerCase().includes(searchQuery));
-  }
-
+  let filtered = getFilteredItems(list);
   filtered = sortWatchlist(filtered);
 
   const grid = document.getElementById('watchlistGrid');
@@ -322,8 +618,20 @@ function renderWatchlistPage() {
   grid.style.display = 'grid';
   emptyState.style.display = 'none';
 
+  const isRanked = Boolean(customList && customList.ranked);
+  const rankMap = new Map(list.map((item, idx) => [getLibraryItemKey(item), idx + 1]));
+  const canReorder = activeSort === 'added-desc' && filtered.length > 1;
+  const visibleKeys = filtered.map(getLibraryItemKey);
+
   filtered.forEach((item, index) => {
-    const card = renderWatchlistCard(item);
+    const key = getLibraryItemKey(item);
+    const card = renderWatchlistCard(item, {
+      rank: isRanked ? rankMap.get(key) : null,
+      canReorder,
+      index,
+      total: filtered.length,
+      visibleKeys,
+    });
     grid.appendChild(card);
     observeReveal(card, index % 10);
   });
@@ -366,10 +674,7 @@ function updateEmptyStateText(isTrulyEmpty, customList) {
  */
 async function handleClearAll() {
   const list = getActiveItems();
-  let visible = activeFilter === 'all' ? list : list.filter((i) => i.type === activeFilter);
-  if (activeStatus === 'watched') visible = visible.filter((i) => i.watched);
-  else if (activeStatus === 'unwatched') visible = visible.filter((i) => !i.watched);
-  if (searchQuery) visible = visible.filter((i) => i.title.toLowerCase().includes(searchQuery));
+  const visible = getFilteredItems(list);
 
   if (visible.length === 0) return;
 
@@ -396,10 +701,52 @@ async function handleClearAll() {
  * ini semua item yang ditampilkan sudah pasti tersimpan) dan tombol
  * toggle status "sudah ditonton".
  */
-function renderWatchlistCard(item) {
+function renderWatchlistCard(item, options = {}) {
+  const { rank = null, canReorder = false, index = 0, total = 0, visibleKeys = [] } = options;
+  const itemKey = getLibraryItemKey(item);
   const card = document.createElement('article');
   const showWatched = isDefaultList();
-  card.className = `movie-card${showWatched && item.watched ? ' is-watched' : ''}`;
+  card.className = `movie-card${showWatched && item.watched ? ' is-watched' : ''}${canReorder ? ' is-reorderable' : ''}`;
+  card.dataset.itemKey = itemKey;
+
+  if (canReorder) {
+    card.draggable = true;
+    card.addEventListener('dragstart', (event) => {
+      if (event.target.closest('button')) {
+        event.preventDefault();
+        return;
+      }
+      draggedItemKey = itemKey;
+      card.classList.add('is-dragging');
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', itemKey);
+      }
+    });
+    card.addEventListener('dragover', (event) => {
+      if (!draggedItemKey || draggedItemKey === itemKey) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      card.classList.add('is-drag-over');
+    });
+    card.addEventListener('dragleave', () => {
+      card.classList.remove('is-drag-over');
+    });
+    card.addEventListener('drop', (event) => {
+      event.preventDefault();
+      card.classList.remove('is-drag-over');
+      const sourceKey = draggedItemKey || (event.dataTransfer && event.dataTransfer.getData('text/plain'));
+      draggedItemKey = null;
+      if (sourceKey && sourceKey !== itemKey) {
+        handleDropReorder(sourceKey, itemKey);
+      }
+    });
+    card.addEventListener('dragend', () => {
+      draggedItemKey = null;
+      card.classList.remove('is-dragging');
+      document.querySelectorAll('.movie-card.is-drag-over').forEach((el) => el.classList.remove('is-drag-over'));
+    });
+  }
 
   const posterWrap = document.createElement('div');
   posterWrap.className = 'movie-card__poster-wrap';
@@ -440,6 +787,15 @@ function renderWatchlistCard(item) {
     '<svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>';
   ratingBadge.appendChild(document.createTextNode(formatRating(item.rating)));
   posterWrap.appendChild(ratingBadge);
+
+  // badge peringkat #1, #2, ... kalau custom list sedang mode Ranked
+  if (rank !== null) {
+    const rankBadge = document.createElement('span');
+    rankBadge.className = `movie-card__rank-badge${rank <= 3 ? ' movie-card__rank-badge--top' : ''}`;
+    rankBadge.textContent = `#${rank}`;
+    rankBadge.setAttribute('aria-label', `Rank ${rank}`);
+    posterWrap.appendChild(rankBadge);
+  }
 
   // badge "Watched" kecil di pojok kiri atas, cuma muncul kalau statusnya aktif
   if (showWatched && item.watched) {
@@ -490,6 +846,41 @@ function renderWatchlistCard(item) {
   card.appendChild(posterWrap);
   card.appendChild(titleLink);
   card.appendChild(meta);
+
+  // kontrol Move Up / Move Down yang aksesibel (keyboard & sentuh) saat urutan custom aktif
+  if (canReorder) {
+    const reorderBar = document.createElement('div');
+    reorderBar.className = 'movie-card__reorder';
+
+    const upBtn = document.createElement('button');
+    upBtn.type = 'button';
+    upBtn.className = 'movie-card__reorder-btn';
+    upBtn.dataset.dir = 'up';
+    upBtn.disabled = index === 0;
+    upBtn.setAttribute('aria-label', `Move ${item.title} up`);
+    upBtn.title = 'Move up';
+    upBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="18 15 12 9 6 15"></polyline></svg>';
+    upBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      handleMoveItem(itemKey, -1, visibleKeys, 'up');
+    });
+
+    const downBtn = document.createElement('button');
+    downBtn.type = 'button';
+    downBtn.className = 'movie-card__reorder-btn';
+    downBtn.dataset.dir = 'down';
+    downBtn.disabled = index === total - 1;
+    downBtn.setAttribute('aria-label', `Move ${item.title} down`);
+    downBtn.title = 'Move down';
+    downBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+    downBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      handleMoveItem(itemKey, 1, visibleKeys, 'down');
+    });
+
+    reorderBar.append(upBtn, downBtn);
+    card.appendChild(reorderBar);
+  }
 
   // toggle status "sudah ditonton", render ulang biar badge & posisi (kalau lagi difilter status) ikut update
   watchedBtn.addEventListener('click', async (e) => {

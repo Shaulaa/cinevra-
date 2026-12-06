@@ -50,7 +50,8 @@ async function init() {
   if (sharedMeta) {
     const itemCount = listData.items.length;
     const itemText = itemCount === 1 ? 'item' : 'items';
-    sharedMeta.textContent = `${itemCount} ${itemText} · Shared from Cinevra`;
+    const rankedPart = listData.ranked ? ' \u00b7 Ranked list' : '';
+    sharedMeta.textContent = `${itemCount} ${itemText}${rankedPart} \u00b7 Shared from Cinevra`;
   }
   if (sharedDescription && listData.description) {
     sharedDescription.textContent = listData.description;
@@ -94,8 +95,18 @@ async function loadAndRenderItems() {
 
   // Render cards
   sharedGrid.innerHTML = '';
-  itemsWithData.forEach(item => {
+  itemsWithData.forEach((item, index) => {
     const card = createMovieCard(item);
+    if (listData.ranked) {
+      const posterWrap = card.querySelector('.movie-card__poster-wrap');
+      if (posterWrap) {
+        const rankBadge = document.createElement('span');
+        rankBadge.className = `movie-card__rank-badge${index < 3 ? ' movie-card__rank-badge--top' : ''}`;
+        rankBadge.textContent = `#${index + 1}`;
+        rankBadge.setAttribute('aria-label', `Rank ${index + 1}`);
+        posterWrap.appendChild(rankBadge);
+      }
+    }
     sharedGrid.appendChild(card);
   });
 
@@ -184,6 +195,16 @@ async function handleImport() {
   if (result.error) {
     showToast(result.error);
     return;
+  }
+
+  // pertahankan status ranked jika list yang di-share berperingkat
+  if (listData.ranked && result.list) {
+    const lists = getCustomLists();
+    const saved = lists.find(l => l.id === result.list.id);
+    if (saved) {
+      saved.ranked = true;
+      await saveCustomLists(lists);
+    }
   }
 
   showToast(`List "${result.list.name}" saved`);

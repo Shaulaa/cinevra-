@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b0b0e">
+  <link rel="manifest" href="manifest.webmanifest">
   <title>Watching Diary - Cinevra</title>
   <meta name="description" content="Your movie and TV watching diary, with personal ratings, watch dates, and notes saved on this browser.">
 
@@ -136,6 +138,28 @@
         <option value="tv">TV shows</option>
       </select>
       <select class="filter-select" id="diaryYear" aria-label="Watch year"><option value="">All years</option></select>
+      <select class="filter-select" id="diaryReleaseDecade" aria-label="Release year">
+        <option value="">All years</option>
+        <option value="2020s">2020s</option>
+        <option value="2010s">2010s</option>
+        <option value="2000s">2000s</option>
+        <option value="1990s">1990s</option>
+        <option value="older">Older</option>
+      </select>
+      <select class="filter-select" id="diaryRating" aria-label="My rating">
+        <option value="">All ratings</option>
+        <option value="9-10">9–10</option>
+        <option value="7-8">7–8</option>
+        <option value="5-6">5–6</option>
+        <option value="1-4">1–4</option>
+        <option value="unrated">Unrated</option>
+      </select>
+      <select class="filter-select" id="diaryRuntime" aria-label="Runtime">
+        <option value="">All runtimes</option>
+        <option value="short">Under 90 min</option>
+        <option value="medium">90–120 min</option>
+        <option value="long">Over 120 min</option>
+      </select>
       <select class="filter-select" id="diaryOrder" aria-label="Diary order">
         <option value="newest">Newest first</option>
         <option value="oldest">Oldest first</option>
@@ -177,8 +201,12 @@
   <script src="js/api.js"></script>
   <script src="js/vendor/supabase-2.118.0.js"></script>
   <script src="js/cloud-store.js"></script>
+  <script src="js/dialog.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/surprise.js"></script>
   <script src="js/main.js"></script>
   <script src="js/personal.js"></script>
   <script src="js/diary.js"></script>
+  <script src="js/pwa.js"></script>
 </body>
 </html>

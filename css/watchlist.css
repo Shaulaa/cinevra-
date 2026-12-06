@@ -19,12 +19,26 @@
 
 .watchlist-head__actions {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.watchlist-head__custom-actions {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .watchlist-head__actions[hidden],
+.watchlist-head__custom-actions[hidden],
 .watchlist-controls [hidden] {
   display: none;
+}
+
+.ranked-toggle.is-active {
+  border-color: var(--accent-gold);
+  background: rgba(227, 179, 65, 0.14);
+  color: var(--accent-gold-soft);
 }
 
 .watchlist-head__title {
@@ -81,6 +95,150 @@
 .list-chip--new {
   background: transparent;
   border-style: dashed;
+}
+
+/* ---------- COMING UP (countdown rilis & episode baru) ---------- */
+.coming-up {
+  margin-top: 24px;
+  padding: 18px 20px;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-soft);
+}
+
+.coming-up[hidden] {
+  display: none;
+}
+
+.coming-up__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.coming-up__title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.coming-up__subtitle {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.coming-up__list {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+
+.coming-up__card {
+  flex: 0 0 270px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color var(--transition), background var(--transition), transform var(--transition);
+}
+
+.coming-up__card:hover {
+  border-color: var(--accent-gold);
+  background: var(--surface-hover);
+  transform: translateY(-2px);
+}
+
+.coming-up__poster {
+  width: 48px;
+  height: 72px;
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 20px;
+  color: var(--accent-gold);
+}
+
+.coming-up__poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.coming-up__info {
+  min-width: 0;
+  flex: 1;
+}
+
+.coming-up__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+
+.coming-up__countdown {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(227, 179, 65, 0.14);
+  border: 1px solid rgba(227, 179, 65, 0.45);
+  color: var(--accent-gold-soft);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.coming-up__countdown.is-soon {
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: var(--bg);
+}
+
+.coming-up__episode {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.coming-up__name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 2px;
+}
+
+.coming-up__date {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .watchlist-head__title {
@@ -216,6 +374,16 @@
   display: none;
 }
 
+.watchlist-filter-status {
+  margin: 12px 0 -4px;
+  font-size: 13px;
+  color: var(--accent-gold-soft);
+}
+
+.watchlist-filter-status[hidden] {
+  display: none;
+}
+
 /* ---------- GRID SECTION ---------- */
 .watchlist-grid-section {
   padding-bottom: 60px;
@@ -310,6 +478,83 @@
   height: 10px;
 }
 
+/* badge peringkat #1, #2, ... di pojok kiri atas poster custom list */
+.movie-card__rank-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 10, 13, 0.85);
+  border: 1px solid var(--accent-gold);
+  color: var(--accent-gold);
+  font-size: 11.5px;
+  font-weight: 700;
+  backdrop-filter: blur(6px);
+}
+
+.movie-card__rank-badge--top {
+  background: var(--accent-gold);
+  color: var(--bg);
+}
+
+/* ---------- REORDER (drag-and-drop + tombol Move Up / Move Down) ---------- */
+.movie-card.is-reorderable {
+  cursor: grab;
+}
+
+.movie-card.is-dragging {
+  opacity: 0.45;
+  cursor: grabbing;
+}
+
+.movie-card.is-drag-over .movie-card__poster-wrap {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+.movie-card__reorder {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.movie-card__reorder-btn {
+  flex: 1;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color var(--transition), color var(--transition), background var(--transition);
+}
+
+.movie-card__reorder-btn:hover:not(:disabled) {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold-soft);
+  background: var(--surface-hover);
+}
+
+.movie-card__reorder-btn:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+.movie-card__reorder-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
 /* poster item yang sudah ditonton dibuat sedikit redup, biar gampang dibedain sekilas */
 .movie-card.is-watched .movie-card__poster-wrap img {
   opacity: 0.55;
@@ -318,6 +563,24 @@
 /* kartu di HP jadi 3 kolom, tombol dan badge diciutin biar gak nutupin poster.
    badge cuma sisain ikon centang, teks "Watched" gak muat bareng rating */
 @media (max-width: 640px) {
+  .coming-up {
+    padding: 14px;
+  }
+
+  .coming-up__card {
+    flex-basis: 240px;
+  }
+
+  .watchlist-controls .filter-select {
+    flex: 1 1 calc(50% - 6px);
+    min-width: 0;
+  }
+
+  .watchlist-controls__clear {
+    margin-left: 0;
+    width: 100%;
+  }
+
   .movie-card__remove-btn,
   .movie-card__watched-btn {
     bottom: 6px;
@@ -339,6 +602,15 @@
     left: 6px;
     padding: 4px;
     font-size: 0;
+  }
+
+  .movie-card__rank-badge {
+    top: 6px;
+    left: 6px;
+    min-width: 24px;
+    height: 21px;
+    padding: 0 6px;
+    font-size: 10.5px;
   }
 }
 

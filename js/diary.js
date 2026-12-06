@@ -1,9 +1,68 @@
 /* Watching Diary membaca review lokal, judul lama dilengkapi lewat TMDB. */
-function filterDiaryEntries(entries, { query = '', type = 'all', year = '', order = 'newest' } = {}) {
+function extractDiaryRuntime(type, data) {
+  if (!data || typeof data !== 'object') return null;
+  if (type === 'movie') {
+    return Number.isFinite(data.runtime) && data.runtime > 0 ? Math.round(data.runtime) : null;
+  }
+  const epTimes = Array.isArray(data.episode_run_time)
+    ? data.episode_run_time.filter(n => Number.isFinite(n) && n > 0)
+    : [];
+  if (epTimes.length) {
+    return Math.round(epTimes.reduce((sum, n) => sum + n, 0) / epTimes.length);
+  }
+  const lastEp = data.last_episode_to_air?.runtime;
+  return Number.isFinite(lastEp) && lastEp > 0 ? Math.round(lastEp) : null;
+}
+
+function matchesReleaseDecade(yearStr, decade) {
+  if (!decade) return true;
+  const releaseYear = /^\d{4}$/.test(String(yearStr || '')) ? Number(yearStr) : 0;
+  if (!releaseYear) return false;
+  if (decade === '2020s') return releaseYear >= 2020 && releaseYear <= 2029;
+  if (decade === '2010s') return releaseYear >= 2010 && releaseYear <= 2019;
+  if (decade === '2000s') return releaseYear >= 2000 && releaseYear <= 2009;
+  if (decade === '1990s') return releaseYear >= 1990 && releaseYear <= 1999;
+  if (decade === 'older') return releaseYear < 1990;
+  return true;
+}
+
+function matchesRatingRange(rating, range) {
+  if (!range) return true;
+  const num = Number.isInteger(rating) ? rating : 0;
+  if (range === 'unrated') return num === 0;
+  if (range === '9-10') return num >= 9 && num <= 10;
+  if (range === '7-8') return num >= 7 && num <= 8;
+  if (range === '5-6') return num >= 5 && num <= 6;
+  if (range === '1-4') return num >= 1 && num <= 4;
+  return true;
+}
+
+function matchesRuntimeBucket(minutes, bucket) {
+  if (!bucket) return true;
+  const mins = Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
+  if (!mins) return false;
+  if (bucket === 'short') return mins < 90;
+  if (bucket === 'medium') return mins >= 90 && mins <= 120;
+  if (bucket === 'long') return mins > 120;
+  return true;
+}
+
+function filterDiaryEntries(entries, {
+  query = '',
+  type = 'all',
+  year = '',
+  releaseDecade = '',
+  ratingRange = '',
+  runtime = '',
+  order = 'newest',
+} = {}) {
   const term = query.trim().toLocaleLowerCase();
   return entries.filter(entry =>
     (type === 'all' || entry.type === type) &&
     (!year || entry.watchedOn.startsWith(`${year}-`)) &&
+    matchesReleaseDecade(entry.item?.year, releaseDecade) &&
+    matchesRatingRange(entry.rating, ratingRange) &&
+    matchesRuntimeBucket(entry.runtime ?? entry.item?.runtime, runtime) &&
     (!term || `${entry.item?.title || ''} ${entry.note}`.toLocaleLowerCase().includes(term))
   ).sort((a, b) => {
     if (!a.watchedOn && b.watchedOn) return 1;
@@ -26,15 +85,27 @@ function initDiary() {
   const search = document.getElementById('diarySearch');
   const type = document.getElementById('diaryType');
   const year = document.getElementById('diaryYear');
+  const releaseDecade = document.getElementById('diaryReleaseDecade');
+  const ratingRange = document.getElementById('diaryRating');
+  const runtime = document.getElementById('diaryRuntime');
   const order = document.getElementById('diaryOrder');
   let entries = [];
   let limit = 30;
   let version = 0;
   let storageFailed = false;
   const titles = new Map();
+  const runtimes = new Map();
 
   function render() {
-    const filtered = filterDiaryEntries(entries, { query: search.value, type: type.value, year: year.value, order: order.value });
+    const filtered = filterDiaryEntries(entries, {
+      query: search.value,
+      type: type.value,
+      year: year.value,
+      releaseDecade: releaseDecade ? releaseDecade.value : '',
+      ratingRange: ratingRange ? ratingRange.value : '',
+      runtime: runtime ? runtime.value : '',
+      order: order.value,
+    });
     timeline.replaceChildren();
     document.getElementById('diaryCount').textContent = storageFailed ? '' : `${filtered.length} of ${entries.length} entries`;
     empty.hidden = storageFailed || filtered.length > 0;
@@ -96,6 +167,7 @@ function initDiary() {
     }
     entries.forEach(entry => {
       if (!entry.item) entry.item = titles.get(entry.key) || normalizeDiaryItem(known.find(item => item?.type === entry.type && Number(item.id) === entry.id));
+      entry.runtime = runtimes.has(entry.key) ? runtimes.get(entry.key) : (entry.item?.runtime ?? null);
     });
     render();
     const missing = entries.filter(entry => !entry.item);
@@ -106,10 +178,14 @@ function initDiary() {
       await Promise.all(missing.slice(offset, offset + 4).map(async entry => {
         try {
           const data = await (entry.type === 'movie' ? fetchMovieDetails(entry.id) : fetchTVDetails(entry.id));
+          const mins = extractDiaryRuntime(entry.type, data);
+          runtimes.set(entry.key, mins);
+          entry.runtime = mins;
           entry.item = normalizeDiaryItem({
             title: entry.type === 'movie' ? data.title : data.name,
             posterPath: data.poster_path,
             year: ((entry.type === 'movie' ? data.release_date : data.first_air_date) || '').slice(0, 4),
+            runtime: mins,
           });
           if (entry.item) titles.set(entry.key, entry.item); else failed++;
         } catch { failed++; }
@@ -119,17 +195,48 @@ function initDiary() {
     }
     status.textContent = failed ? 'Some titles could not be loaded. Your ratings and notes are still available.' : '';
     retry.hidden = failed === 0;
+    if (runtime && runtime.value) ensureRuntimes(current);
+  }
+
+  // Ambil runtime secara lazy di latar belakang saat filter runtime aktif,
+  // supaya render awal tidak pernah terblokir.
+  async function ensureRuntimes(currentVersion) {
+    const pending = entries.filter(entry => entry.runtime == null && !runtimes.has(entry.key));
+    if (!pending.length) return;
+    for (let offset = 0; offset < pending.length; offset += 4) {
+      await Promise.all(pending.slice(offset, offset + 4).map(async entry => {
+        try {
+          const data = await (entry.type === 'movie' ? fetchMovieDetails(entry.id) : fetchTVDetails(entry.id));
+          const mins = extractDiaryRuntime(entry.type, data);
+          runtimes.set(entry.key, mins);
+          entry.runtime = mins;
+        } catch {
+          // gagal ambil runtime jangan sampai mengacaukan diary yang sudah tampil
+        }
+      }));
+      if (currentVersion !== version) return;
+      render();
+    }
   }
 
   function resetFilters() {
     search.value = '';
     type.value = 'all';
     year.value = '';
+    if (releaseDecade) releaseDecade.value = '';
+    if (ratingRange) ratingRange.value = '';
+    if (runtime) runtime.value = '';
     order.value = 'newest';
     limit = 30;
     render();
   }
-  [search, type, year, order].forEach(control => control.addEventListener(control === search ? 'input' : 'change', () => { limit = 30; render(); }));
+  [search, type, year, releaseDecade, ratingRange, runtime, order].filter(Boolean).forEach(control => {
+    control.addEventListener(control === search ? 'input' : 'change', () => {
+      limit = 30;
+      render();
+      if (control === runtime && runtime.value) ensureRuntimes(version);
+    });
+  });
   document.getElementById('diaryReset').addEventListener('click', () => { resetFilters(); search.focus(); });
   retry.addEventListener('click', load);
   more.addEventListener('click', () => {
@@ -177,7 +284,12 @@ function createDiaryEntry(entry) {
   heading.append(link);
   const meta = document.createElement('p');
   meta.className = 'diary-entry__meta';
-  meta.textContent = [entry.type === 'movie' ? 'Movie' : 'TV show', entry.item?.year].filter(Boolean).join(' · ');
+  const runtimeMinutes = entry.runtime ?? entry.item?.runtime ?? null;
+  meta.textContent = [
+    entry.type === 'movie' ? 'Movie' : 'TV show',
+    entry.item?.year,
+    runtimeMinutes ? `${runtimeMinutes} min` : '',
+  ].filter(Boolean).join(' · ');
   body.append(heading, meta);
   if (entry.note.trim()) {
     const note = document.createElement('p');

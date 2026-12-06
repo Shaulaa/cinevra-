@@ -1,0 +1,391 @@
+/* =========================================================
+   CINEVRA - js/storage.js
+   Penyimpanan Watchlist, Recently Viewed, dan Custom Lists
+   (localStorage + sinkronisasi CinevraCloud bila login).
+   Di-load sebelum js/main.js.
+   ========================================================= */
+
+const WATCHLIST_STORAGE_KEY = 'cinevra_watchlist';
+const RECENTLY_VIEWED_KEY = 'cinevra_recently_viewed';
+const RECENTLY_VIEWED_MAX = 15;
+const LISTS_STORAGE_KEY = 'cinevra_lists';
+const LIST_NAME_MAX_LENGTH = 40;
+const LISTS_MAX = 20;
+
+/* =========================================================
+   WATCHLIST (localStorage)
+   Struktur data yang disimpan (array of object):
+   {
+     id: number,
+     type: 'movie' | 'tv',
+     title: string,
+     posterPath: string,
+     rating: number,
+     year: string
+   }
+   ========================================================= */
+
+function getWatchlist() {
+  try {
+    const raw = typeof CinevraCloud !== 'undefined' ? CinevraCloud.read(WATCHLIST_STORAGE_KEY) : localStorage.getItem(WATCHLIST_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (error) {
+    // kalau data di localStorage rusak/corrupt, mulai dari array kosong
+    console.error('Gagal membaca watchlist dari localStorage:', error);
+    return [];
+  }
+}
+
+async function saveWatchlist(list) {
+  if (typeof CinevraCloud !== 'undefined') await CinevraCloud.write(WATCHLIST_STORAGE_KEY, JSON.stringify(list));
+  else localStorage.setItem(WATCHLIST_STORAGE_KEY, JSON.stringify(list));
+  window.dispatchEvent(new CustomEvent('watchlist:change', { detail: list }));
+}
+
+function isInWatchlist(id, type) {
+  return getWatchlist().some((item) => item.id === id && item.type === type);
+}
+
+async function addToWatchlist(item) {
+  const list = getWatchlist();
+  if (isInWatchlist(item.id, item.type)) return;
+  list.unshift(item); // item baru ditaruh di paling depan
+  await saveWatchlist(list);
+}
+
+async function removeFromWatchlist(id, type) {
+  const list = getWatchlist().filter((item) => !(item.id === id && item.type === type));
+  await saveWatchlist(list);
+}
+
+/**
+ * Menambah jika belum ada, menghapus jika sudah ada.
+ * @returns {boolean} true jika sekarang ADA di watchlist, false jika dihapus
+ */
+async function toggleWatchlist(item) {
+  if (isInWatchlist(item.id, item.type)) {
+    await removeFromWatchlist(item.id, item.type);
+    showToast('Removed from Watchlist');
+    return false;
+  }
+  await addToWatchlist(item);
+  showToast('Added to Watchlist');
+  return true;
+}
+
+/**
+ * Status "sudah ditonton" untuk satu item watchlist. Disimpan sebagai
+ * field tambahan (watched: boolean) di object item yang sama, jadi
+ * gak butuh key localStorage terpisah.
+ */
+function isWatched(id, type) {
+  const item = getWatchlist().find((i) => i.id === id && i.type === type);
+  return Boolean(item && item.watched);
+}
+
+async function setWatchedStatus(id, type, watched) {
+  const list = getWatchlist();
+  const item = list.find((i) => i.id === id && i.type === type);
+  if (!item) return;
+  item.watched = watched;
+  await saveWatchlist(list);
+}
+
+async function toggleWatchedStatus(id, type) {
+  const nowWatched = !isWatched(id, type);
+  await setWatchedStatus(id, type, nowWatched);
+  return nowWatched;
+}
+
+/**
+ * Menghapus sekelompok item watchlist sekaligus (dipakai tombol "Clear All"
+ * di watchlist.html, biasanya buat item yang lagi kelihatan di tab/filter aktif).
+ * Item yang dihapus, ditambah SELURUH isi watchlist sebelum dihapus,
+ * dikembalikan supaya pemanggilnya bisa nawarin "Undo" lewat toast.
+ * @param {Array} itemsToRemove - array item watchlist yang mau dihapus
+ * @returns {Array} snapshot seluruh watchlist SEBELUM item-item itu dihapus
+ */
+async function clearWatchlistItems(itemsToRemove) {
+  const snapshot = getWatchlist();
+  const removeKeys = new Set(itemsToRemove.map((i) => `${i.type}:${i.id}`));
+  const remaining = snapshot.filter((item) => !removeKeys.has(`${item.type}:${item.id}`));
+  await saveWatchlist(remaining);
+  return snapshot;
+}
+
+/**
+ * Mengembalikan watchlist persis seperti snapshot yang diberikan.
+ * Dipakai buat tombol "Undo" setelah clearWatchlistItems().
+ */
+async function restoreWatchlist(snapshot) {
+  if (typeof CinevraCloud !== 'undefined' && CinevraCloud.state().user) {
+    snapshot = [...new Map([...snapshot, ...getWatchlist()].map(item => [`${item.type}:${item.id}`, item])).values()];
+  }
+  await saveWatchlist(snapshot);
+}
+
+/**
+ * Mainin animasi "pop" (.is-pop) di tombol wishlist tiap kali di-toggle.
+ * Class-nya dilepas dulu + dipaksa reflow, supaya animasi tetap jalan
+ * meskipun tombol yang sama diklik berkali-kali secara beruntun.
+ */
+function playWatchBtnPop(btn) {
+  btn.classList.remove('is-pop');
+  void btn.offsetWidth; // force reflow biar animasi bisa di-restart
+  btn.classList.add('is-pop');
+  btn.addEventListener('animationend', () => btn.classList.remove('is-pop'), { once: true });
+}
+
+/* =========================================================
+   RECENTLY VIEWED (localStorage)
+   Struktur data sama persis kayak watchlist: array of object
+   { id, type, title, posterPath, rating, year }, tapi ini
+   dicatat otomatis tiap kali user buka halaman detail
+   (bukan hasil aksi manual seperti watchlist).
+   ========================================================= */
+
+function getRecentlyViewed() {
+  const raw = localStorage.getItem(RECENTLY_VIEWED_KEY);
+  try {
+    return raw ? JSON.parse(raw) : [];
+  } catch (error) {
+    console.error('Gagal membaca recently viewed dari localStorage:', error);
+    return [];
+  }
+}
+
+/**
+ * Mencatat satu item sebagai "baru saja dilihat".
+ * Kalau item yang sama sudah pernah dicatat, dipindah ke paling depan
+ * (bukan digandakan), lalu daftar dibatasi maksimal RECENTLY_VIEWED_MAX item.
+ */
+function addRecentlyViewed(item) {
+  let list = getRecentlyViewed();
+  list = list.filter((i) => !(i.id === item.id && i.type === item.type));
+  list.unshift(item);
+  list = list.slice(0, RECENTLY_VIEWED_MAX);
+  localStorage.setItem(RECENTLY_VIEWED_KEY, JSON.stringify(list));
+}
+
+/**
+ * Mengosongkan daftar "Recently Viewed" (dipakai tombol "Clear" di
+ * section itu). Gak ada undo di sini karena datanya cuma catatan
+ * otomatis, bukan sesuatu yang sengaja disusun user seperti watchlist.
+ */
+function clearRecentlyViewed() {
+  localStorage.removeItem(RECENTLY_VIEWED_KEY);
+}
+
+/* =========================================================
+   DAFTAR BUATAN PENGGUNA (localStorage)
+   Selain watchlist utama, user bisa bikin daftar sendiri
+   seperti "Nonton Weekend" atau "Horor Favorit". Disimpan di key
+   terpisah (LISTS_STORAGE_KEY), watchlist utama tidak diubah.
+   Struktur data (array of object):
+   {
+     id: string,
+     name: string,
+     items: [{ id, type, title, posterPath, rating, year }]
+   }
+   ========================================================= */
+
+function getCustomLists() {
+  try {
+    const parsed = JSON.parse(typeof CinevraCloud !== 'undefined' ? CinevraCloud.read(LISTS_STORAGE_KEY) : localStorage.getItem(LISTS_STORAGE_KEY));
+    if (!Array.isArray(parsed)) return [];
+    // buang entri yang bentuknya rusak supaya halaman gak error
+    return parsed.filter(
+      (list) => list && typeof list.id === 'string' && typeof list.name === 'string' && Array.isArray(list.items)
+    );
+  } catch (error) {
+    console.error('Gagal membaca daftar dari localStorage:', error);
+    return [];
+  }
+}
+
+async function saveCustomLists(lists) {
+  if (typeof CinevraCloud !== 'undefined') await CinevraCloud.write(LISTS_STORAGE_KEY, JSON.stringify(lists));
+  else localStorage.setItem(LISTS_STORAGE_KEY, JSON.stringify(lists));
+  window.dispatchEvent(new CustomEvent('lists:change', { detail: lists }));
+}
+
+function getCustomList(listId) {
+  return getCustomLists().find((list) => list.id === listId) || null;
+}
+
+/**
+ * Cek nama daftar. Return teks error, atau null kalau namanya oke.
+ * @param {string} name
+ * @param {string} [ignoreId] - id daftar yang lagi di-rename (boleh sama dengan namanya sendiri)
+ */
+function validateListName(name, ignoreId) {
+  const trimmed = name.trim();
+  if (!trimmed) return 'Give your list a name.';
+  if (trimmed.length > LIST_NAME_MAX_LENGTH) return `Keep the name under ${LIST_NAME_MAX_LENGTH} characters.`;
+
+  const lowered = trimmed.toLowerCase();
+  const taken =
+    lowered === 'watchlist' ||
+    getCustomLists().some((list) => list.id !== ignoreId && list.name.toLowerCase() === lowered);
+  if (taken) return 'You already have a list with that name.';
+
+  if (!ignoreId && getCustomLists().length >= LISTS_MAX) return `You can have up to ${LISTS_MAX} lists.`;
+  return null;
+}
+
+/**
+ * Membuat daftar baru.
+ * @returns {{list: Object}|{error: string}}
+ */
+async function createCustomList(name, items = []) {
+  const error = validateListName(name);
+  if (error) return { error };
+
+  const list = {
+    id: `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+    name: name.trim(),
+    items,
+  };
+  await saveCustomLists([...getCustomLists(), list]);
+  return { list };
+}
+
+async function renameCustomList(listId, name) {
+  const error = validateListName(name, listId);
+  if (error) return { error };
+
+  const lists = getCustomLists();
+  const list = lists.find((l) => l.id === listId);
+  if (!list) return { error: 'That list no longer exists.' };
+  list.name = name.trim();
+  await saveCustomLists(lists);
+  return { list };
+}
+
+/**
+ * Menghapus daftar. Snapshot seluruh daftar sebelum dihapus dikembalikan
+ * supaya pemanggilnya bisa nawarin "Undo" lewat toast.
+ */
+async function deleteCustomList(listId) {
+  const snapshot = getCustomLists();
+  await saveCustomLists(snapshot.filter((list) => list.id !== listId));
+  return snapshot;
+}
+
+async function restoreCustomLists(snapshot) {
+  if (typeof CinevraCloud !== 'undefined' && CinevraCloud.state().user) {
+    const merged = new Map(snapshot.map(list => [list.id, list]));
+    getCustomLists().forEach(list => {
+      const old = merged.get(list.id);
+      merged.set(list.id, { ...list, items: [...new Map([...(old?.items || []), ...list.items].map(item => [`${item.type}:${item.id}`, item])).values()] });
+    });
+    snapshot = [...merged.values()];
+  }
+  await saveCustomLists(snapshot);
+}
+
+function isInCustomList(listId, id, type) {
+  const list = getCustomList(listId);
+  return Boolean(list && list.items.some((item) => item.id === id && item.type === type));
+}
+
+async function addToCustomList(listId, item) {
+  const lists = getCustomLists();
+  const list = lists.find((l) => l.id === listId);
+  if (!list || list.items.some((i) => i.id === item.id && i.type === item.type)) return;
+  list.items.unshift(item); // item baru di paling depan, sama kayak watchlist
+  await saveCustomLists(lists);
+}
+
+async function removeFromCustomList(listId, id, type) {
+  const lists = getCustomLists();
+  const list = lists.find((l) => l.id === listId);
+  if (!list) return;
+  list.items = list.items.filter((i) => !(i.id === id && i.type === type));
+  await saveCustomLists(lists);
+}
+
+/**
+ * Menghapus sekelompok item dari satu daftar sekaligus (tombol "Clear All").
+ * @returns {Array} snapshot seluruh daftar sebelum dihapus, buat "Undo"
+ */
+async function clearCustomListItems(listId, itemsToRemove) {
+  const snapshot = getCustomLists();
+  const removeKeys = new Set(itemsToRemove.map((i) => `${i.type}:${i.id}`));
+  const lists = getCustomLists();
+  const list = lists.find((l) => l.id === listId);
+  if (list) {
+    list.items = list.items.filter((i) => !removeKeys.has(`${i.type}:${i.id}`));
+    await saveCustomLists(lists);
+  }
+  return snapshot;
+}
+
+/**
+ * Mendapatkan metadata list untuk preview dan display.
+ * @param {string} listId
+ * @returns {Object|null} - { itemCount, lastUpdated, isEmpty, previewPosters }
+ */
+function getListMetadata(listId) {
+  const list = getCustomList(listId);
+  if (!list) return null;
+
+  const itemCount = list.items.length;
+  const isEmpty = itemCount === 0;
+  
+  // ambil maksimal 4 poster untuk preview thumbnail
+  const previewPosters = list.items.slice(0, 4).map(item => item.posterPath).filter(Boolean);
+  
+  // timestamp terakhir ditambahkan item (atau created time jika list kosong)
+  const lastUpdated = list.items.length > 0 
+    ? list.items[0].addedAt || Date.now() 
+    : list.createdAt || Date.now();
+  
+  return { itemCount, lastUpdated, isEmpty, previewPosters };
+}
+
+/**
+ * Import list dari shared URL (membuat copy list baru di custom lists).
+ * @param {Object} listData - { name, items: [{ id, type, title, posterPath, rating, year }] }
+ * @returns {{list: Object}|{error: string}}
+ */
+async function importSharedList(listData) {
+  if (!listData || !listData.name || !Array.isArray(listData.items)) {
+    return { error: 'Invalid list data.' };
+  }
+
+  let name = listData.name.trim();
+  
+  // validasi nama, tambahkan suffix jika duplicate
+  let attempt = 0;
+  let candidateName = name;
+  while (validateListName(candidateName) === 'You already have a list with that name.') {
+    attempt += 1;
+    candidateName = `${name} (${attempt + 1})`;
+    if (attempt > 50) return { error: 'Could not find an available name for this list.' };
+  }
+  
+  // cek limit
+  const error = validateListName(candidateName);
+  if (error && error.includes('up to')) {
+    return { error };
+  }
+  
+  return await createCustomList(candidateName, [...listData.items]);
+}
+
+/**
+ * Mendapatkan statistik global tentang custom lists.
+ * @returns {Object} - { totalLists, totalItems, maxItemsInList, listsRemaining }
+ */
+function getListStats() {
+  const lists = getCustomLists();
+  const totalLists = lists.length;
+  const totalItems = lists.reduce((sum, list) => sum + list.items.length, 0);
+  const maxItemsInList = lists.length > 0 
+    ? Math.max(...lists.map(list => list.items.length))
+    : 0;
+  const listsRemaining = Math.max(0, LISTS_MAX - totalLists);
+  
+  return { totalLists, totalItems, maxItemsInList, listsRemaining };
+}

@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b0b0e">
+  <link rel="manifest" href="manifest.webmanifest">
   <title>My Watchlist - Cinevra</title>
   <meta name="description" content="Manage your movie and TV show watchlist on Cinevra, mark what you have watched, and save titles for later.">
 
@@ -122,7 +124,11 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
           Share
         </button>
-        <div id="listActions" hidden>
+        <div id="listActions" class="watchlist-head__custom-actions" hidden>
+          <button class="btn btn--ghost ranked-toggle" id="rankedListToggle" type="button" aria-pressed="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+            <span id="rankedListToggleText">Ranked list</span>
+          </button>
           <button class="btn btn--ghost" id="renameListBtn" type="button">Rename</button>
           <button class="btn btn--ghost" id="deleteListBtn" type="button">Delete list</button>
         </div>
@@ -131,6 +137,15 @@
 
     <!-- ================= LIST SWITCHER: Watchlist + daftar buatan sendiri ================= -->
     <nav class="list-switcher" id="listSwitcher" aria-label="Your lists"></nav>
+
+    <!-- ================= COMING UP (hitung mundur rilis & episode baru dari watchlist) ================= -->
+    <section class="coming-up" id="comingUpSection" aria-labelledby="comingUpHeading" hidden>
+      <div class="coming-up__head">
+        <h2 class="coming-up__title" id="comingUpHeading">Coming Up</h2>
+        <span class="coming-up__subtitle">Upcoming releases &amp; episodes from your watchlist</span>
+      </div>
+      <div class="coming-up__list" id="comingUpList"></div>
+    </section>
 
     <!-- ================= TABS ================= -->
     <div class="watchlist-tabs" role="tablist" aria-label="Filter watchlist">
@@ -162,8 +177,31 @@
         <option value="unwatched">Not watched yet</option>
       </select>
 
+      <select class="filter-select" id="watchlistDecadeFilter" aria-label="Filter by release decade">
+        <option value="all">All years</option>
+        <option value="2020s">2020s</option>
+        <option value="2010s">2010s</option>
+        <option value="2000s">2000s</option>
+        <option value="1990s">1990s</option>
+        <option value="older">Older</option>
+      </select>
+
+      <select class="filter-select" id="watchlistRatingFilter" aria-label="Filter by my rating">
+        <option value="all">All ratings</option>
+        <option value="8+">Rated 8+</option>
+        <option value="6+">Rated 6+</option>
+        <option value="unrated">Unrated</option>
+      </select>
+
+      <select class="filter-select" id="watchlistRuntimeFilter" aria-label="Filter by runtime">
+        <option value="all">All runtimes</option>
+        <option value="short">Under 90 min</option>
+        <option value="medium">90–120 min</option>
+        <option value="long">Over 120 min</option>
+      </select>
+
       <select class="filter-select" id="watchlistSortFilter" aria-label="Sort watchlist">
-        <option value="added-desc">Sort: Recently added</option>
+        <option value="added-desc">Sort: Custom / Recently added</option>
         <option value="title-asc">Sort: Title A-Z</option>
         <option value="title-desc">Sort: Title Z-A</option>
         <option value="rating-desc">Sort: Highest rated</option>
@@ -172,6 +210,8 @@
 
       <button class="btn btn--outline watchlist-controls__clear" id="watchlistClearAllBtn" type="button">Clear All</button>
     </div>
+
+    <p class="watchlist-filter-status" id="watchlistFilterStatus" role="status" aria-live="polite" hidden></p>
 
     <!-- ================= GRID ================= -->
     <section class="watchlist-grid-section">
@@ -210,9 +250,14 @@
   <script src="js/api.js"></script>
   <script src="js/vendor/supabase-2.118.0.js"></script>
   <script src="js/cloud-store.js"></script>
+  <script src="js/dialog.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/surprise.js"></script>
   <script src="js/main.js"></script>
+  <script src="js/personal.js"></script>
   <script src="js/library.js"></script>
   <script src="js/image-export.js"></script>
   <script src="js/watchlist.js"></script>
+  <script src="js/pwa.js"></script>
 </body>
 </html>

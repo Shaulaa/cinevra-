@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Offline - Cinevra</title>
+  <meta name="theme-color" content="#0b0b0e">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
+  <link rel="alternate icon" href="assets/images/favicon.ico">
+  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .offline-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .offline-main {
+      flex: 1;
+      display: grid;
+      place-items: center;
+      padding: 48px 20px;
+    }
+    .offline-card {
+      width: 100%;
+      max-width: 520px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 36px 28px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .offline-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--accent-gold);
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+    }
+    .offline-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.75rem, 4vw, 2.25rem);
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 12px;
+      line-height: 1.2;
+    }
+    .offline-copy {
+      color: var(--text-secondary);
+      font-size: 15px;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+    .offline-actions {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 28px;
+    }
+    .offline-retry {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 22px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: var(--accent-gold);
+      color: #0b0b0e;
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform var(--transition), background var(--transition);
+    }
+    .offline-retry:hover {
+      background: var(--accent-gold-soft);
+      transform: translateY(-1px);
+    }
+    .offline-links-label {
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    .offline-links {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .offline-link {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 14px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      color: var(--text-primary);
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 600;
+      transition: background var(--transition), border-color var(--transition);
+    }
+    .offline-link:hover {
+      background: var(--surface-hover);
+      border-color: var(--border);
+    }
+    @media (max-width: 480px) {
+      .offline-links {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body class="offline-shell">
+  <header class="navbar">
+    <a href="index.html" class="navbar__logo">
+      <img src="assets/images/favicon.svg" alt="" class="navbar__logo-icon">
+      <span class="navbar__logo-text">Cine<span>vra</span></span>
+    </a>
+  </header>
+
+  <main class="offline-main">
+    <section class="offline-card" aria-labelledby="offlineHeading">
+      <div class="offline-badge">Offline mode</div>
+      <h1 class="offline-title" id="offlineHeading">You're currently offline</h1>
+      <p class="offline-copy">
+        We couldn't reach Cinevra right now. Your saved Watchlist, Diary, and My Space data are still available on this device while you reconnect.
+      </p>
+
+      <div class="offline-actions">
+        <button type="button" class="offline-retry" id="offlineRetryBtn">Retry</button>
+      </div>
+
+      <p class="offline-links-label">Open your saved library</p>
+      <nav class="offline-links" aria-label="Offline quick links">
+        <a class="offline-link" href="watchlist.html">Lists &amp; Watchlist</a>
+        <a class="offline-link" href="diary.html">Diary</a>
+        <a class="offline-link" href="my-space.html">My Space</a>
+      </nav>
+    </section>
+  </main>
+
+  <script>
+    document.getElementById('offlineRetryBtn').addEventListener('click', function () {
+      window.location.reload();
+    });
+    window.addEventListener('online', function () {
+      window.location.reload();
+    });
+  </script>
+</body>
+</html>

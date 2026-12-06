@@ -40,6 +40,13 @@ vm.runInContext('drawPoster = async (ctx, item, x, y, width, height) => posterBo
       }
     }
   }
+  // cek juga template untuk ranked list (menampilkan badge #1, #2, ...)
+  context.rankedList = { name: 'Top Ranked', ranked: true, items: Array.from({ length: 5 }, (_, id) => ({ id, title: `Title ${id + 1}`, year: '2026', rating: 8.5 })) };
+  for (const template of ['minimal', 'detailed', 'grid', 'collage']) {
+    context.posterBounds = [];
+    await vm.runInContext(`generateListImage(rankedList, '${template}')`, context);
+    assert.ok(context.posterBounds.length > 0, `Ranked ${template} should draw posters`);
+  }
   await assert.rejects(vm.runInContext("generateListImage(list, 'unknown')", context), /Unknown template/);
   const drawn = [];
   context.textCtx = { measureText: text => ({ width: Array.from(text).length * 10 }), fillText: text => drawn.push(text) };

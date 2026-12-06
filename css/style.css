@@ -432,6 +432,33 @@ input:focus-visible {
   padding: 2px;
 }
 
+/* petunjuk shortcut "/" di pojok kanan kotak search desktop */
+.navbar__search-kbd {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+}
+
+.navbar__search:focus-within .navbar__search-kbd,
+.navbar__search.has-value .navbar__search-kbd,
+.navbar__search input:not(:placeholder-shown) ~ .navbar__search-kbd {
+  display: none;
+}
+
 /* ---------- SEARCH AUTOCOMPLETE DROPDOWN ---------- */
 .navbar__search-results {
   position: absolute;
@@ -718,6 +745,10 @@ input:focus-visible {
 
   .navbar__search.is-mobile-open .navbar__search-close {
     display: flex;
+  }
+
+  .navbar__search-kbd {
+    display: none;
   }
 
   .navbar__mobile-actions {
@@ -1241,6 +1272,13 @@ body[data-library-state="loading"] main[data-personal-library], body[data-librar
   transform: translateY(-6px);
 }
 
+/* kartu yang menunya lagi kebuka dinaikkan z-index-nya biar popover
+   gak ketutup kartu sebelah, dan ditahan posisinya biar gak lompat */
+.movie-card.is-menu-open {
+  z-index: 25;
+  transform: none;
+}
+
 .movie-card__poster-wrap {
   position: relative;
   aspect-ratio: 2 / 3;
@@ -1445,6 +1483,179 @@ img.img-fallback {
   height: 18px;
 }
 
+/* tombol 3 titik untuk menu aksi cepat (sejajar dengan tombol watchlist di bawah poster) */
+.movie-card__more-btn {
+  position: absolute;
+  z-index: 1;
+  bottom: 8px;
+  left: 8px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 10, 13, 0.72);
+  color: var(--text-primary);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transform: translateY(4px) scale(1);
+  transition: opacity var(--transition), transform 200ms ease, background var(--transition),
+    border-color var(--transition), color var(--transition);
+}
+
+.movie-card:hover .movie-card__more-btn,
+.movie-card:focus-within .movie-card__more-btn,
+.movie-card.is-menu-open .movie-card__more-btn,
+.movie-card__more-btn[aria-expanded='true'] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.movie-card__more-btn:focus-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+@media (hover: none) {
+  .movie-card__more-btn {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.movie-card__more-btn:hover,
+.movie-card__more-btn[aria-expanded='true'] {
+  background: rgba(24, 24, 30, 0.92);
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.movie-card__more-btn:active {
+  transform: translateY(0) scale(0.94);
+}
+
+.movie-card__more-btn:disabled,
+.movie-card__watch-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.movie-card__more-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* popover menu aksi cepat yang nempel di kartu film */
+.movie-card__menu {
+  position: absolute;
+  left: 4px;
+  bottom: 52px;
+  z-index: 30;
+  min-width: 176px;
+  max-width: min(210px, calc(100vw - 24px));
+  padding: 6px;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.movie-card__menu--align-right {
+  left: auto;
+  right: 4px;
+}
+
+.movie-card__menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px 6px 8px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 2px;
+}
+
+.movie-card__menu-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.movie-card__menu-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.movie-card__menu-close:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+
+.movie-card__menu-close:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 1px;
+}
+
+.movie-card__menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--transition), color var(--transition);
+}
+
+.movie-card__menu-item svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.movie-card__menu-item:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--accent-gold);
+}
+
+.movie-card__menu-item:hover svg {
+  color: var(--accent-gold);
+}
+
+.movie-card__menu-item:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: -1px;
+}
+
+.movie-card__menu-item:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
 .movie-card__title {
   margin-top: 10px;
   font-size: 14px;
@@ -1522,6 +1733,28 @@ img.img-fallback {
   .movie-card__watch-btn svg {
     width: 15px;
     height: 15px;
+  }
+
+  .movie-card__more-btn {
+    bottom: 6px;
+    left: 6px;
+    width: 32px;
+    height: 32px;
+  }
+
+  .movie-card__more-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .movie-card__menu {
+    bottom: 42px;
+    min-width: 156px;
+  }
+
+  .movie-card__menu-item {
+    padding: 7px 8px;
+    font-size: 12px;
   }
 
   .movie-card__no-poster {

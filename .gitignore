@@ -19,9 +19,14 @@ supabase/.temp/
 /*.md
 !/README.md
 
-# Kiro IDE
+# Kiro IDE & local agent tooling
 .kiro/
+.agents/
+.claude/
+.impeccable/
 
 # Hasil pemeriksaan tampilan lokal
 /.tmp-share/
 /.tmp-share-browser.cjs
+.tmp-*.png
+.tmp-*/

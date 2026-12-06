@@ -6,7 +6,8 @@
 .diary-head p { color: var(--text-secondary); }
 .diary-head > .btn { flex-shrink: 0; }
 .diary-local-note { color: var(--text-secondary); font-size: 13px; max-width: 75ch; margin-bottom: 32px; }
-.diary-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding-bottom: 24px; border-bottom: 1px solid var(--border-soft); }
+.diary-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; padding-bottom: 24px; border-bottom: 1px solid var(--border-soft); }
+.diary-filters .filter-select { flex: 0 1 auto; }
 .diary-search { display: flex; flex: 1 1 260px; align-items: center; gap: 10px; min-height: 44px; padding: 10px 16px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-secondary); }
 .diary-search:focus-within { border-color: var(--accent-gold); }
 .diary-search svg { flex-shrink: 0; }

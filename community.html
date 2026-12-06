@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b0b0e">
+  <link rel="manifest" href="manifest.webmanifest">
   <title>Community - Cinevra</title>
   <meta name="description" content="Short reviews, public film lists, and conversations from the Cinevra community.">
 
@@ -111,14 +113,25 @@
   <div class="navbar__backdrop" id="navBackdrop"></div>
 
   <main class="container community-page">
-    <header class="community-heading">
+    <header class="community-heading" id="communityHeading">
       <span class="community-eyebrow">THE CINEVRA COMMUNITY</span>
       <h1>Good films.<br>Better <em>conversations.</em></h1>
       <p>Small reviews, thoughtful lists, and people who love a good story.</p>
     </header>
+    <header class="community-profile-header" id="communityProfileHeader" hidden>
+      <a href="community.html" class="community-back-link"><span aria-hidden="true">&larr;</span> Back to Community feed</a>
+      <div class="community-profile-card" id="communityProfileCard" hidden>
+        <span class="community-profile-avatar" id="communityProfileAvatar" aria-hidden="true"></span>
+        <div class="community-profile-info">
+          <span class="community-eyebrow">PUBLIC PROFILE</span>
+          <h1 id="communityProfileName"></h1>
+          <div class="community-profile-meta" id="communityProfileMeta"></div>
+        </div>
+      </div>
+    </header>
     <div class="community-layout">
       <section aria-label="Community feed" class="community-main">
-        <div class="community-toolbar">
+        <div class="community-toolbar" id="communityToolbar">
           <div class="community-filters" role="group" aria-label="Filter community">
             <button type="button" data-feed="all" aria-pressed="true">For everyone</button>
             <button type="button" data-feed="review" aria-pressed="false">Reviews</button>
@@ -133,7 +146,8 @@
           <span class="community-empty-mark" aria-hidden="true">&#10022;</span>
           <h2 id="communityEmptyTitle">Every conversation starts somewhere.</h2>
           <p id="communityEmptyText">Share a film that stayed with you, or a list worth discovering.</p>
-          <button class="btn btn--outline" type="button" data-compose>Share your first post</button>
+          <button class="btn btn--outline" type="button" id="communityEmptyCompose" data-compose>Share your first post</button>
+          <a class="btn btn--outline" href="community.html" id="communityEmptyBack" hidden>Back to Community feed</a>
         </div>
         <button class="btn btn--outline community-more" id="communityMore" type="button" hidden>Load more stories</button>
       </section>
@@ -192,9 +206,13 @@
   <script src="js/api.js"></script>
   <script src="js/vendor/supabase-2.118.0.js"></script>
   <script src="js/cloud-store.js"></script>
+  <script src="js/dialog.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/surprise.js"></script>
   <script src="js/main.js"></script>
   <script src="js/personal.js"></script>
   <script src="js/community-store.js"></script>
   <script src="js/community.js"></script>
+  <script src="js/pwa.js"></script>
 </body>
 </html>

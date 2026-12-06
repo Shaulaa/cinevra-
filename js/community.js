@@ -6,7 +6,29 @@ CinevraCloud.boot(async () => {
   const empty = document.getElementById('communityEmpty');
   const more = document.getElementById('communityMore');
   const refresh = document.getElementById('communityRefresh');
-  let filter = 'all', posts = [], cursor = null, version = 0, loading = false;
+  const heading = document.getElementById('communityHeading');
+  const profileHeader = document.getElementById('communityProfileHeader');
+  const profileCard = document.getElementById('communityProfileCard');
+  const profileAvatar = document.getElementById('communityProfileAvatar');
+  const profileName = document.getElementById('communityProfileName');
+  const profileMeta = document.getElementById('communityProfileMeta');
+  const toolbar = document.getElementById('communityToolbar');
+  const emptyCompose = document.getElementById('communityEmptyCompose');
+  const emptyBack = document.getElementById('communityEmptyBack');
+  const authorKey = new URLSearchParams(location.search).get('author')?.trim() || '';
+  const isProfileMode = Boolean(authorKey);
+  let filter = 'all', posts = [], cursor = null, version = 0, loading = false, profile = null, profileLoaded = false;
+  if (isProfileMode) {
+    heading.hidden = true;
+    profileHeader.hidden = false;
+    document.title = 'Public Profile - Community - Cinevra';
+    const allTab = document.querySelector('[data-feed="all"]');
+    const listTab = document.querySelector('[data-feed="list"]');
+    const mineTab = document.querySelector('[data-feed="mine"]');
+    if (allTab) allTab.textContent = 'All';
+    if (listTab) listTab.textContent = 'Lists';
+    if (mineTab) mineTab.hidden = true;
+  }
   const node = (tag, className = '', text = '') => { const el = document.createElement(tag); el.className = className; el.textContent = text; return el; };
   const icon = name => {
     const svg = node('span');
@@ -78,14 +100,53 @@ CinevraCloud.boot(async () => {
     dialog.append(buildDialogCloseButton(dialog));
     dialog.showModal();
   }
+  function renderProfile(data) {
+    if (!data) {
+      profileCard.hidden = true;
+      toolbar.hidden = true;
+      document.title = 'Profile Not Found - Community - Cinevra';
+      return;
+    }
+    profileCard.hidden = false;
+    toolbar.hidden = false;
+    document.title = `${data.display_name} - Community - Cinevra`;
+    profileAvatar.textContent = data.display_name.slice(0, 1).toUpperCase();
+    profileName.textContent = data.display_name;
+    profileMeta.replaceChildren(
+      node('span', '', `${data.review_count} ${data.review_count === 1 ? 'public review' : 'public reviews'}`),
+      node('span', '', `${data.list_count} ${data.list_count === 1 ? 'curated list' : 'curated lists'}`)
+    );
+    const memberDate = data.member_since ? new Date(data.member_since) : null;
+    if (memberDate && !Number.isNaN(memberDate.getTime())) {
+      const formatted = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(memberDate);
+      profileMeta.append(node('span', '', `Member since ${formatted}`));
+    }
+  }
   function renderPost(post) {
     const items = post.items.map(CinevraCommunity.item);
     const article = node('article', 'community-post');
     const author = node('header', 'community-author');
-    const identity = node('div'); identity.append(node('strong', '', post.display_name));
+    const identity = node('div');
+    const authorName = node('strong');
+    let avatar;
+    // Tampilkan tautan ke profil publik hanya jika author_key tersedia dari migrasi.
+    if (post.author_key) {
+      const href = `community.html?author=${encodeURIComponent(post.author_key)}`;
+      avatar = node('a', 'community-avatar', post.display_name.slice(0, 1).toUpperCase());
+      avatar.href = href;
+      avatar.tabIndex = -1;
+      avatar.setAttribute('aria-hidden', 'true');
+      const nameLink = node('a', 'community-author-link', post.display_name);
+      nameLink.href = href;
+      authorName.append(nameLink);
+    } else {
+      avatar = node('span', 'community-avatar', post.display_name.slice(0, 1).toUpperCase());
+      authorName.textContent = post.display_name;
+    }
+    identity.append(authorName);
     const date = new Date(post.created_at);
     identity.append(node('small', '', Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric' }).format(date)));
-    author.append(node('span', 'community-avatar', post.display_name.slice(0, 1).toUpperCase()), identity, node('span', 'community-post-kind', post.kind === 'review' ? 'Review' : 'Curated list')); article.append(author);
+    author.append(avatar, identity, node('span', 'community-post-kind', post.kind === 'review' ? 'Review' : 'Curated list')); article.append(author);
     if (!post.published) article.append(node('p', 'community-post-private', 'Unpublished. Only you can see this post.'));
     const title = node('h2');
     if (post.kind === 'review') {
@@ -118,23 +179,65 @@ CinevraCloud.boot(async () => {
     } else actions.append(button('Save to watchlist', async el => { await addToWatchlist(items[0]); el.textContent = 'Saved to watchlist'; }));
     if (post.is_owner) {
       actions.append(button(post.published ? 'Edit post' : 'Share again', () => openComposer(post)));
-      if (post.published) actions.append(button('Unpublish', () => promptAction('Remove this post from the public feed?', 'Your private review or list stays in your collection. You can share the post again from My posts.', async () => { await api.unpublish(post.id); await load(); })));
-    } else if (user()) actions.append(button('Report', () => promptAction('Report this post', 'Your report is private. This post will be hidden from your feed and sent for review.', async reason => { await api.report(post.id, reason); await load(); showToast('Report received. The post is hidden from your feed.'); }, true)));
+      if (post.published) actions.append(button('Unpublish', () => promptAction('Remove this post from the public feed?', 'Your private review or list stays in your collection. You can share the post again from My posts.', async () => { await api.unpublish(post.id); await load(false, { refreshProfile: true }); })));
+    } else if (user()) actions.append(button('Report', () => promptAction('Report this post', 'Your report is private. This post will be hidden from your feed and sent for review.', async reason => { await api.report(post.id, reason); await load(false, { refreshProfile: true }); showToast('Report received. The post is hidden from your feed.'); }, true)));
     article.append(actions); return article;
   }
   function render() {
     feed.replaceChildren();
     for (const post of posts) { try { feed.append(renderPost(post)); } catch { /* Snapshot yang rusak tidak boleh merusak seluruh feed. */ } }
+    const emptyTitle = document.getElementById('communityEmptyTitle');
+    const emptyText = document.getElementById('communityEmptyText');
+    if (isProfileMode) {
+      if (!profile) {
+        empty.hidden = false;
+        emptyCompose.hidden = true;
+        emptyBack.hidden = false;
+        emptyTitle.textContent = 'Profile not found.';
+        emptyText.textContent = 'This public profile could not be found or has no published posts yet.';
+      } else {
+        empty.hidden = posts.length > 0;
+        emptyCompose.hidden = true;
+        emptyBack.hidden = true;
+        if (filter === 'review') {
+          emptyTitle.textContent = 'No reviews shared yet.';
+          emptyText.textContent = `${profile.display_name} hasn't shared any public reviews yet.`;
+        } else if (filter === 'list') {
+          emptyTitle.textContent = 'No curated lists shared yet.';
+          emptyText.textContent = `${profile.display_name} hasn't shared any curated lists yet.`;
+        } else {
+          emptyTitle.textContent = 'No public posts yet.';
+          emptyText.textContent = `${profile.display_name} hasn't shared any public posts yet.`;
+        }
+      }
+      return;
+    }
     empty.hidden = posts.length > 0;
-    document.getElementById('communityEmptyTitle').textContent = filter === 'mine' ? 'Your voice, your collection.' : 'Every conversation starts somewhere.';
-    document.getElementById('communityEmptyText').textContent = filter === 'mine' ? 'Posts you share appear here. Your diary stays private until you choose to share.' : 'Share a film that stayed with you, or a list worth discovering.';
+    emptyCompose.hidden = false;
+    emptyBack.hidden = true;
+    emptyTitle.textContent = filter === 'mine' ? 'Your voice, your collection.' : 'Every conversation starts somewhere.';
+    emptyText.textContent = filter === 'mine' ? 'Posts you share appear here. Your diary stays private until you choose to share.' : 'Share a film that stayed with you, or a list worth discovering.';
   }
-  async function load(append = false) {
+  async function load(append = false, { refreshProfile = false } = {}) {
     const current = ++version; loading = true; status.textContent = ''; refresh.disabled = true; more.disabled = true; empty.hidden = true;
     feed.setAttribute('aria-busy', 'true');
     if (!append) { posts = []; cursor = null; feed.replaceChildren(...Array.from({ length: 2 }, () => { const el = node('div', 'community-skeleton'); el.setAttribute('aria-hidden', 'true'); return el; })); }
     try {
-      const data = await api.feed({ kind: ['review', 'list'].includes(filter) ? filter : 'all', mine: filter === 'mine', cursor: append ? cursor : null });
+      let data;
+      if (isProfileMode) {
+        if (!append && (!profileLoaded || refreshProfile)) {
+          profile = await api.authorProfile(authorKey);
+          if (current !== version) return;
+          profileLoaded = true;
+          renderProfile(profile);
+        }
+        if (!profile) {
+          posts = []; cursor = null; more.hidden = true; render(); return;
+        }
+        data = await api.listByAuthor(authorKey, { filter: ['review', 'list'].includes(filter) ? filter : 'all', cursor: append ? cursor : null });
+      } else {
+        data = await api.feed({ kind: ['review', 'list'].includes(filter) ? filter : 'all', mine: filter === 'mine', cursor: append ? cursor : null });
+      }
       if (current !== version) return;
       if (!Array.isArray(data)) throw Error('The community feed could not be read. Please try again.');
       const seen = new Set(posts.map(post => post.id)); posts.push(...data.filter(post => !seen.has(post.id)));
@@ -150,7 +253,7 @@ CinevraCloud.boot(async () => {
     if (el.dataset.feed === 'mine' && !user()) { location.href = 'account.html'; return; }
     filter = el.dataset.feed; document.querySelectorAll('[data-feed]').forEach(btn => btn.setAttribute('aria-pressed', String(btn === el))); load();
   }));
-  refresh.addEventListener('click', () => load()); more.addEventListener('click', () => { if (!loading) load(true); });
+  refresh.addEventListener('click', () => load(false, { refreshProfile: true })); more.addEventListener('click', () => { if (!loading) load(true); });
   document.getElementById('communitySignIn').hidden = Boolean(user());
   const composer = document.getElementById('communityComposer');
   const form = document.getElementById('communityForm');
@@ -249,7 +352,11 @@ CinevraCloud.boot(async () => {
     composeStatus.textContent = 'Publishing your selected preview...';
     try {
       await api.publish(draft()); form.dataset.dirty = 'false'; composer.close(); showToast('Your post is now public.');
-      filter = 'mine'; document.querySelectorAll('[data-feed]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.feed === 'mine'))); await load();
+      if (isProfileMode) {
+        await load(false, { refreshProfile: true });
+      } else {
+        filter = 'mine'; document.querySelectorAll('[data-feed]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.feed === 'mine'))); await load();
+      }
     } catch (error) { composeStatus.textContent = error.message; }
     finally { publishing = false; controls.forEach(el => el.disabled = false); }
   });

@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b0b0e">
+  <link rel="manifest" href="manifest.webmanifest">
   <title>My Lists - Cinevra</title>
   <meta name="description" content="Create and manage custom movie and TV show lists on Cinevra, organize your favorites by theme, and share your collections.">
 
@@ -182,6 +184,94 @@
       <button class="btn btn--primary" id="emptyCreateBtn" type="button">Create List</button>
     </div>
 
+    <!-- ================= BACKUP & RESTORE ================= -->
+    <section class="backup-restore" id="backupRestoreSection" aria-labelledby="backupRestoreTitle">
+      <div class="backup-restore__head">
+        <h2 class="backup-restore__title" id="backupRestoreTitle">Backup &amp; Restore</h2>
+        <p class="backup-restore__subtitle">Bring your watching history, ratings, and lists from Letterboxd or IMDb into Cinevra.</p>
+      </div>
+
+      <div class="csv-import-card">
+        <div class="csv-import-card__top">
+          <div>
+            <h3 class="csv-import-card__heading">Import from Letterboxd or IMDb CSV</h3>
+            <p class="csv-import-card__desc">Supports Letterboxd (<code>watched.csv</code>, <code>ratings.csv</code>, <code>diary.csv</code>, <code>watchlist.csv</code>) and IMDb (<code>ratings.csv</code>, <code>watchlist.csv</code>) exports up to 2,000 rows.</p>
+          </div>
+          <label class="btn btn--outline csv-import-picker" for="csvImportFile">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <span>Choose CSV file</span>
+            <input type="file" id="csvImportFile" accept=".csv,text/csv" hidden>
+          </label>
+        </div>
+
+        <p class="csv-import__notice" id="csvImportNotice" role="status" hidden></p>
+
+        <div class="csv-import__progress" id="csvImportProgress" hidden>
+          <div class="csv-import__progress-row">
+            <span class="csv-import__progress-text" id="csvImportProgressText" role="status">Matching 0 of 0...</span>
+            <button class="btn btn--ghost" id="csvImportCancelBtn" type="button">Cancel</button>
+          </div>
+          <div class="csv-import__bar" aria-hidden="true">
+            <div class="csv-import__bar-fill" id="csvImportBarFill"></div>
+          </div>
+        </div>
+
+        <div class="csv-import__preview" id="csvImportPreview" hidden>
+          <div class="csv-import__summary">
+            <span class="csv-import__badge" id="csvImportFormatBadge"></span>
+            <div class="csv-import__stats">
+              <span><strong id="csvImportMatchedCount">0</strong> matched</span>
+              <span><strong id="csvImportUnmatchedCount">0</strong> unmatched</span>
+            </div>
+          </div>
+
+          <div class="csv-import__samples">
+            <h4 class="csv-import__subhead">Preview sample</h4>
+            <ul class="csv-import__list" id="csvImportSampleList"></ul>
+          </div>
+
+          <details class="csv-import__unmatched" id="csvImportUnmatchedDetails" hidden>
+            <summary id="csvImportUnmatchedSummary">Show unmatched titles</summary>
+            <ul class="csv-import__unmatched-list" id="csvImportUnmatchedList"></ul>
+          </details>
+
+          <div class="csv-import__options">
+            <fieldset class="csv-import__fieldset">
+              <legend>Import destination</legend>
+              <label class="csv-import__radio">
+                <input type="radio" name="csvImportDest" value="watchlist" id="csvDestWatchlist" checked>
+                <span>Add to Watchlist</span>
+              </label>
+              <label class="csv-import__radio">
+                <input type="radio" name="csvImportDest" value="list" id="csvDestList">
+                <span>Create a new custom list</span>
+              </label>
+              <div class="csv-import__list-name" id="csvImportListNameWrap" hidden>
+                <label for="csvImportListName">New list name</label>
+                <input type="text" id="csvImportListName" maxlength="40" placeholder="Letterboxd Import">
+              </div>
+            </fieldset>
+
+            <label class="csv-import__checkbox">
+              <input type="checkbox" id="csvImportPersonal" checked>
+              <span>Also import watched status, ratings, watch dates, and notes (existing entries will not be overwritten)</span>
+            </label>
+          </div>
+
+          <p class="csv-import__error" id="csvImportError" role="alert" hidden></p>
+
+          <div class="csv-import__actions">
+            <button class="btn btn--primary" id="csvImportApplyBtn" type="button">Import titles</button>
+            <button class="btn btn--ghost" id="csvImportResetBtn" type="button">Start over</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <footer class="site-footer">
@@ -204,9 +294,15 @@
   <script src="js/api.js"></script>
   <script src="js/vendor/supabase-2.118.0.js"></script>
   <script src="js/cloud-store.js"></script>
+  <script src="js/dialog.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/surprise.js"></script>
   <script src="js/main.js"></script>
+  <script src="js/personal.js"></script>
   <script src="js/library.js"></script>
   <script src="js/image-export.js"></script>
+  <script src="js/csv-import.js"></script>
   <script src="js/my-space.js"></script>
+  <script src="js/pwa.js"></script>
 </body>
 </html>

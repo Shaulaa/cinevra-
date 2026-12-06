@@ -79,5 +79,36 @@ const store = createStore({ storage, client });
   readResolvers.forEach(resolve => resolve());
   await assert.rejects(pendingRefresh, /account changed/);
   assert.equal(store.state().phase, 'ready', 'An old refresh must not put the new account into an error state');
-  console.log('Cloud storage isolation, failure, account-race, import and entry-level change tests passed');
+
+  // Offline fallback: simpan snapshot saat online, lalu degradasi ke read-only saat offline/gagal jaringan
+  const snapMap = new Map();
+  const snapshotStorage = { getItem: key => snapMap.get(key) || null, setItem: (key, value) => snapMap.set(key, value) };
+  let online = true;
+  rows.watchlist_items = [{ payload: { id: 99, type: 'movie', title: 'Synced Film' } }];
+  const offlineStore = createStore({ storage, snapshotStorage, client, isOnline: () => online });
+  await offlineStore.setUser({ id: 'account-offline' });
+  assert.equal(offlineStore.state().offline, false);
+  assert.equal(JSON.parse(offlineStore.read('cinevra_watchlist'))[0].title, 'Synced Film');
+
+  // Matikan jaringan -> setUser harus pakai snapshot terakhir dalam mode read-only
+  online = false;
+  failed = true;
+  await offlineStore.setUser({ id: 'account-offline' });
+  assert.equal(offlineStore.state().phase, 'ready');
+  assert.equal(offlineStore.state().offline, true);
+  assert.equal(JSON.parse(offlineStore.read('cinevra_watchlist'))[0].title, 'Synced Film');
+  await assert.rejects(offlineStore.write('cinevra_watchlist', '[]'), /offline/i);
+  await assert.rejects(offlineStore.importGuest(), /offline/i);
+
+  // Akun lain yang belum punya snapshot tetap masuk error saat offline
+  await assert.rejects(offlineStore.setUser({ id: 'account-no-snap' }));
+  assert.equal(offlineStore.state().phase, 'error');
+
+  // Kembali online -> refresh memulihkan mode normal
+  online = true;
+  failed = false;
+  await offlineStore.setUser({ id: 'account-offline' });
+  assert.equal(offlineStore.state().offline, false);
+
+  console.log('Cloud storage isolation, failure, account-race, import, offline fallback and entry-level change tests passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -5,6 +5,15 @@
 .community-heading h1 { font: 500 clamp(40px, 5vw, 64px)/1.08 var(--font-display); letter-spacing: -0.035em; margin: 18px 0; }
 .community-heading em { color: var(--accent-gold-soft); font-weight: inherit; }
 .community-heading > p { color: var(--text-secondary); font-size: 14px; }
+.community-profile-header { padding-bottom: 32px; }
+.community-back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: 13px; margin-bottom: 20px; transition: color 0.15s ease; }
+.community-back-link:hover { color: var(--accent-gold-soft); }
+.community-profile-card { display: flex; gap: 20px; align-items: center; padding: 28px; border: 1px solid var(--border); border-radius: 16px; background: var(--bg-elevated); }
+.community-profile-avatar { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border: 1px solid rgba(227, 179, 65, 0.35); border-radius: 50%; background: rgba(227, 179, 65, 0.08); color: var(--accent-gold-soft); font: 500 26px var(--font-display); flex-shrink: 0; }
+.community-profile-info { min-width: 0; }
+.community-profile-info h1 { font: 500 clamp(28px, 4vw, 40px)/1.12 var(--font-display); letter-spacing: -0.025em; margin: 8px 0 12px; overflow-wrap: anywhere; }
+.community-profile-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--text-secondary); font-size: 13px; }
+.community-profile-meta span { display: inline-flex; align-items: center; }
 .community-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 40px; align-items: start; }
 .community-main { min-width: 0; }
 .community-toolbar { display: flex; gap: 12px; justify-content: space-between; align-items: start; margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
@@ -17,8 +26,11 @@
 .community-feed { display: grid; gap: 20px; }
 .community-post { padding: 24px; border: 1px solid var(--border); border-radius: 16px; background: var(--bg-elevated); min-width: 0; }
 .community-author { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; }
-.community-avatar { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 50%; color: var(--accent-gold-soft); background: var(--surface); font-size: 13px; flex-shrink: 0; }
+.community-avatar { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 50%; color: var(--accent-gold-soft); background: var(--surface); font-size: 13px; flex-shrink: 0; transition: border-color 0.15s ease, background-color 0.15s ease; }
+a.community-avatar:hover { border-color: var(--accent-gold); background: rgba(227, 179, 65, 0.08); }
 .community-author strong { display: block; font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+.community-author-link { color: inherit; transition: color 0.15s ease; }
+.community-author-link:hover { color: var(--accent-gold-soft); }
 .community-author small { display: block; margin-top: 2px; font-size: 11px; color: var(--text-secondary); }
 .community-post-kind { margin-left: auto; color: var(--text-secondary); font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; flex-shrink: 0; }
 .community-title-row { display: flex; gap: 16px; align-items: center; }
@@ -91,6 +103,9 @@
   .community-page { padding-top: 32px; }
   .community-heading { padding-bottom: 28px; }
   .community-heading h1 { font-size: 40px; }
+  .community-profile-header { padding-bottom: 24px; }
+  .community-profile-card { padding: 20px 16px; gap: 14px; align-items: start; }
+  .community-profile-avatar { width: 48px; height: 48px; font-size: 20px; }
   .community-post { padding: 20px 16px; }
   .community-post h2 { font-size: 23px; }
   .community-filters { gap: 2px; }

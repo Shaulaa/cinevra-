@@ -8,16 +8,17 @@
 
 /* =========================================================
    URL ENCODING/DECODING
-   Format hash: #v=1&n=encoded_name&d=encoded_desc&i=id1:m,id2:t,...
+   Format hash: #v=1&n=encoded_name&d=encoded_desc&r=1&i=id1:m,id2:t,...
    - v: version (untuk backward compatibility)
    - n: list name (URL encoded)
    - d: description (optional, URL encoded)
+   - r: ranked flag (optional, '1' jika list berperingkat)
    - i: items (comma-separated id:type pairs, m=movie, t=tv)
    ========================================================= */
 
 /**
  * Encode list data menjadi shareable URL dengan hash parameters.
- * @param {Object} list - { name, description?, items: [{ id, type, ... }] }
+ * @param {Object} list - { name, description?, ranked?, items: [{ id, type, ... }] }
  * @param {string} baseURL - base URL untuk shared view (default: shared.html)
  * @returns {string} - complete URL dengan encoded hash
  */
@@ -43,6 +44,11 @@ function encodeListToURL(list, baseURL = 'shared.html') {
   if (list.description) {
     params.set('d', list.description);
   }
+
+  // tambahkan flag ranked jika aktif (opsional biar backward compatible)
+  if (list.ranked) {
+    params.set('r', '1');
+  }
   
   // gabungkan base URL dengan hash
   const origin = window.location.origin + window.location.pathname.replace(/[^\/]+$/, '');
@@ -52,7 +58,7 @@ function encodeListToURL(list, baseURL = 'shared.html') {
 /**
  * Decode URL hash menjadi list data.
  * @param {string} urlString - full URL atau hash string
- * @returns {Object|null} - { name, description?, items: [{ id, type }] } atau null jika invalid
+ * @returns {Object|null} - { name, description?, ranked, items: [{ id, type }] } atau null jika invalid
  */
 function decodeURLToListData(urlString) {
   try {
@@ -91,6 +97,7 @@ function decodeURLToListData(urlString) {
     
     const result = {
       name,
+      ranked: params.get('r') === '1',
       items
     };
     
@@ -465,4 +472,294 @@ async function shareViaWebShareAPI(list, url) {
       showToast('Could not share. Try another option.');
     }
   }
+}
+
+
+/* =========================================================
+   REORDER HELPERS
+   Urutan item di watchlist / custom list tanpa mengubah array asli.
+   ========================================================= */
+
+function getLibraryItemKey(item) {
+  return `${item.type}:${item.id}`;
+}
+
+/**
+ * Pindahkan satu item ke posisi item target di array.
+ * Return array baru, atau null jika tidak ada perubahan.
+ */
+function reorderListItems(items, fromKey, toKey) {
+  if (!Array.isArray(items) || !fromKey || !toKey || fromKey === toKey) return null;
+  const fromIndex = items.findIndex((item) => getLibraryItemKey(item) === fromKey);
+  const toIndex = items.findIndex((item) => getLibraryItemKey(item) === toKey);
+  if (fromIndex === -1 || toIndex === -1 || fromIndex === toIndex) return null;
+
+  const next = items.slice();
+  const [moved] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, moved);
+  return next;
+}
+
+/**
+ * Geser satu item naik (-1) atau turun (+1) terhadap tetangganya
+ * yang sedang terlihat (mendukung kasus ketika filter sedang aktif).
+ */
+function shiftListItem(items, itemKey, direction, visibleKeys = null) {
+  if (!Array.isArray(items) || (direction !== -1 && direction !== 1)) return null;
+  const order = Array.isArray(visibleKeys) && visibleKeys.length > 0
+    ? visibleKeys
+    : items.map(getLibraryItemKey);
+  const pos = order.indexOf(itemKey);
+  const neighborPos = pos + direction;
+  if (pos === -1 || neighborPos < 0 || neighborPos >= order.length) return null;
+  return reorderListItems(items, itemKey, order[neighborPos]);
+}
+
+
+/* =========================================================
+   UPCOMING & EPISODE COUNTDOWN
+   Menghitung hitung mundur rilis film atau episode TV terbaru
+   dari isi watchlist tanpa menghambat render awal halaman.
+   ========================================================= */
+
+function getLocalTodayString(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Selisih hari kalender antara dua tanggal YYYY-MM-DD (UTC midnight
+ * supaya tidak meleset gara-gara timezone / DST).
+ */
+function daysBetweenDates(fromDateStr, toDateStr) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDateStr || '') || !/^\d{4}-\d{2}-\d{2}$/.test(toDateStr || '')) {
+    return null;
+  }
+  const [fy, fm, fd] = fromDateStr.split('-').map(Number);
+  const [ty, tm, td] = toDateStr.split('-').map(Number);
+  const fromMs = Date.UTC(fy, fm - 1, fd);
+  const toMs = Date.UTC(ty, tm - 1, td);
+  return Math.round((toMs - fromMs) / 86400000);
+}
+
+/**
+ * Label hitung mundur yang ramah dibaca.
+ */
+function formatCountdownLabel(daysUntil) {
+  if (daysUntil <= 0) return 'Today';
+  if (daysUntil === 1) return 'Tomorrow';
+  return `in ${daysUntil} days`;
+}
+
+/**
+ * Pilih kandidat watchlist yang layak di-fetch detail TMDB-nya:
+ * semua TV show (bisa punya episode baru kapan saja) dan film yang
+ * tahunnya kosong atau >= tahun berjalan.
+ */
+function getCountdownCandidates(watchlist, currentYear = new Date().getFullYear()) {
+  if (!Array.isArray(watchlist)) return [];
+  return watchlist.filter((item) => {
+    if (!item || !item.id) return false;
+    if (item.type === 'tv') return true;
+    if (item.type === 'movie') {
+      const yearStr = String(item.year || '').trim();
+      if (!yearStr || yearStr === '-') return true;
+      const yearNum = Number(yearStr);
+      return Number.isNaN(yearNum) || yearNum >= currentYear;
+    }
+    return false;
+  });
+}
+
+/**
+ * Ekstrak data countdown dari detail TMDB untuk satu item watchlist.
+ * Return null jika sudah rilis / tidak ada episode mendatang.
+ */
+function extractUpcomingEntry(item, details, todayStr = getLocalTodayString()) {
+  if (!item || !details) return null;
+
+  if (item.type === 'movie') {
+    const releaseDate = details.release_date;
+    const days = daysBetweenDates(todayStr, releaseDate);
+    if (days === null || days <= 0) return null;
+    return {
+      id: item.id,
+      type: 'movie',
+      title: item.title || details.title || 'Untitled',
+      posterPath: item.posterPath || details.poster_path || null,
+      date: releaseDate,
+      daysUntil: days,
+      countdownText: formatCountdownLabel(days),
+      episodeLabel: '',
+    };
+  }
+
+  if (item.type === 'tv') {
+    const nextEp = details.next_episode_to_air;
+    if (!nextEp || !nextEp.air_date) return null;
+    const days = daysBetweenDates(todayStr, nextEp.air_date);
+    if (days === null || days < 0) return null;
+    const hasNumbers = Number.isInteger(nextEp.season_number) && Number.isInteger(nextEp.episode_number);
+    return {
+      id: item.id,
+      type: 'tv',
+      title: item.title || details.name || 'Untitled',
+      posterPath: item.posterPath || details.poster_path || null,
+      date: nextEp.air_date,
+      daysUntil: days,
+      countdownText: formatCountdownLabel(days),
+      episodeLabel: hasNumbers ? `S${nextEp.season_number} \u00b7 E${nextEp.episode_number}` : 'New episode',
+      episodeName: nextEp.name || '',
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Jalankan worker async dengan batas concurrency tertentu.
+ */
+async function mapWithConcurrency(items, concurrency, worker) {
+  const limit = Math.max(1, Math.min(concurrency || 4, items.length || 1));
+  const results = new Array(items.length);
+  let cursor = 0;
+
+  async function run() {
+    while (cursor < items.length) {
+      const idx = cursor++;
+      try {
+        results[idx] = await worker(items[idx], idx);
+      } catch {
+        results[idx] = null;
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: limit }, run));
+  return results;
+}
+
+/**
+ * Ambil daftar countdown upcoming untuk watchlist dengan concurrency terbatas (maks 4).
+ * Error per item diabaikan diam-diam agar tidak mengganggu halaman.
+ */
+async function fetchUpcomingCountdowns(watchlist, options = {}) {
+  const concurrency = options.concurrency || 4;
+  const todayStr = options.todayStr || getLocalTodayString();
+  const currentYear = Number(todayStr.slice(0, 4)) || new Date().getFullYear();
+  const fetchMovie = options.fetchMovieDetails || (typeof fetchMovieDetails === 'function' ? fetchMovieDetails : null);
+  const fetchTV = options.fetchTVDetails || (typeof fetchTVDetails === 'function' ? fetchTVDetails : null);
+
+  if (!fetchMovie || !fetchTV) return [];
+
+  const candidates = getCountdownCandidates(watchlist, currentYear);
+  if (candidates.length === 0) return [];
+
+  const entries = await mapWithConcurrency(candidates, concurrency, async (item) => {
+    const details = item.type === 'movie'
+      ? await fetchMovie(item.id)
+      : await fetchTV(item.id);
+    return extractUpcomingEntry(item, details, todayStr);
+  });
+
+  return entries
+    .filter(Boolean)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
+}
+
+
+/* =========================================================
+   WATCHLIST FILTER HELPERS (decade, my rating, runtime)
+   ========================================================= */
+
+/**
+ * Ambil durasi (menit) dari detail TMDB untuk film atau TV show.
+ */
+function extractRuntimeMinutes(type, details) {
+  if (!details) return null;
+  if (type === 'movie') {
+    const minutes = Number(details.runtime);
+    return Number.isFinite(minutes) && minutes > 0 ? minutes : null;
+  }
+  if (type === 'tv') {
+    if (Array.isArray(details.episode_run_time) && details.episode_run_time.length > 0) {
+      const valid = details.episode_run_time.map(Number).filter((n) => Number.isFinite(n) && n > 0);
+      if (valid.length > 0) return valid[0];
+    }
+    const lastEp = Number(details.last_episode_to_air && details.last_episode_to_air.runtime);
+    if (Number.isFinite(lastEp) && lastEp > 0) return lastEp;
+  }
+  return null;
+}
+
+function matchesDecadeFilter(yearValue, decade) {
+  if (!decade || decade === 'all') return true;
+  const year = parseInt(String(yearValue || '').trim(), 10);
+  if (!Number.isFinite(year)) return false;
+  switch (decade) {
+    case '2020s': return year >= 2020 && year <= 2029;
+    case '2010s': return year >= 2010 && year <= 2019;
+    case '2000s': return year >= 2000 && year <= 2009;
+    case '1990s': return year >= 1990 && year <= 1999;
+    case 'older': return year < 1990;
+    default: return true;
+  }
+}
+
+function matchesPersonalRatingFilter(personalRating, ratingFilter) {
+  if (!ratingFilter || ratingFilter === 'all') return true;
+  const num = Number(personalRating);
+  const hasRating = Number.isFinite(num) && num > 0;
+  switch (ratingFilter) {
+    case '8+': return hasRating && num >= 8;
+    case '6+': return hasRating && num >= 6;
+    case 'unrated': return !hasRating;
+    default: return true;
+  }
+}
+
+function matchesRuntimeFilter(runtimeMinutes, runtimeFilter) {
+  if (!runtimeFilter || runtimeFilter === 'all') return true;
+  const mins = Number(runtimeMinutes);
+  if (!Number.isFinite(mins) || mins <= 0) return false;
+  switch (runtimeFilter) {
+    case 'short': return mins < 90;
+    case 'medium': return mins >= 90 && mins <= 120;
+    case 'long': return mins > 120;
+    default: return true;
+  }
+}
+
+/**
+ * Filter gabungan untuk halaman Lists/Watchlist.
+ * @param {Array} items
+ * @param {Object} filters - { type, status, search, decade, personalRating, runtime }
+ * @param {Object} resolvers - { getPersonalRating?: (item) => number|'', getRuntime?: (item) => number|null }
+ */
+function filterWatchlistItems(items, filters = {}, resolvers = {}) {
+  if (!Array.isArray(items)) return [];
+  const {
+    type = 'all',
+    status = 'all',
+    search = '',
+    decade = 'all',
+    personalRating = 'all',
+    runtime = 'all',
+  } = filters;
+  const query = String(search || '').trim().toLowerCase();
+  const getRating = typeof resolvers.getPersonalRating === 'function' ? resolvers.getPersonalRating : () => '';
+  const getRuntime = typeof resolvers.getRuntime === 'function' ? resolvers.getRuntime : () => null;
+
+  return items.filter((item) => {
+    if (type !== 'all' && item.type !== type) return false;
+    if (status === 'watched' && !item.watched) return false;
+    if (status === 'unwatched' && item.watched) return false;
+    if (query && !(item.title || '').toLowerCase().includes(query)) return false;
+    if (!matchesDecadeFilter(item.year, decade)) return false;
+    if (!matchesPersonalRatingFilter(getRating(item), personalRating)) return false;
+    if (!matchesRuntimeFilter(getRuntime(item), runtime)) return false;
+    return true;
+  });
 }

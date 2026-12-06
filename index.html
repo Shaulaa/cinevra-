@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b0b0e">
+  <link rel="manifest" href="manifest.webmanifest">
   <title>Cinevra - Discover Your Favorite Movies & TV Shows</title>
   <meta name="description" content="Cinevra is a website for discovering movies and TV shows with a dark, cinematic look. Browse trending, popular, and upcoming titles with ratings and trailers.">
 
@@ -154,6 +156,18 @@
       <div class="card-row" id="continueRow"></div>
     </section>
 
+    <!-- Coming Up from Your Watchlist (rilis & episode mendatang, sembunyi jika kosong) -->
+    <section class="section reveal" id="comingUpHomeSection" style="display:none;">
+      <div class="section__head">
+        <h2 class="section__title">Coming Up from Your Watchlist</h2>
+        <a href="watchlist.html" class="section__link">
+          See watchlist
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </a>
+      </div>
+      <div class="coming-up-row" id="comingUpHomeRow"></div>
+    </section>
+
     <!-- Recently Viewed (hanya muncul kalau localStorage ada isinya) -->
     <section class="section reveal" id="recentSection" style="display:none;">
       <div class="section__head">
@@ -273,7 +287,12 @@
   <script src="js/api.js"></script>
   <script src="js/vendor/supabase-2.118.0.js"></script>
   <script src="js/cloud-store.js"></script>
+  <script src="js/dialog.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/surprise.js"></script>
   <script src="js/main.js"></script>
+  <script src="js/library.js"></script>
   <script src="js/home.js"></script>
+  <script src="js/pwa.js"></script>
 </body>
 </html>

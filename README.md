@@ -67,15 +67,25 @@ Tanpa konfigurasi Supabase, semua fitur tamu tetap bisa digunakan. Set `SUPABASE
 
 ## Deployment
 
-Untuk deploy ke Netlify, Vercel, atau hosting lain, set environment variable berikut:
+Untuk deploy ke Vercel, Netlify, atau hosting lain, set environment variable berikut:
 
 ```bash
 TMDB_API_KEY=your_tmdb_api_key_here
 ```
 
-Saat proses build berjalan, script `scripts/generate-config.js` akan otomatis menulis isi `js/config.js` berdasarkan environment variable tersebut.
+Saat proses build berjalan (`npm run build`), script `scripts/generate-config.js` akan otomatis menulis `js/config.js`:
+
+- **Proxy TMDB (otomatis di Vercel / `TMDB_USE_PROXY=1`)**: `js/config.js` hanya menulis `TMDB_PROXY_URL: '/api/tmdb'` dan mengosongkan `TMDB_API_KEY`, sehingga API key tidak pernah terekspos ke browser. Request diteruskan lewat Vercel Serverless Function `api/tmdb.js` (mendukung `TMDB_API_KEY` atau `TMDB_READ_TOKEN`).
+- **Pengembangan lokal**: tanpa `VERCEL` atau `TMDB_USE_PROXY=1`, client langsung menghubungi TMDB memakai `TMDB_API_KEY` di `js/config.js`.
 
 Gunakan `npm run build` sebagai build command di pengaturan hosting.
+
+## PWA & Dukungan Offline
+
+Cinevra mendukung instalasi sebagai Progressive Web App (`manifest.webmanifest`, `sw.js`, `js/pwa.js`, dan `offline.html`):
+
+- Aset shell inti, gambar TMDB (dibatasi ~80 entri), dan respon GET TMDB di-cache oleh Service Worker; request `*.supabase.co` dan non-GET tidak pernah di-cache.
+- Saat offline, pengguna tamu tetap bisa membuka Watchlist, Diary, dan My Space secara lokal. Pengguna yang sudah login akan masuk ke mode offline read-only menggunakan snapshot sinkronisasi terakhir jika tersedia.
 
 ## Struktur proyek
 
@@ -129,7 +139,7 @@ cinevra/
 
 - File `js/config.js` tidak disimpan di GitHub karena berisi API key pribadi
 - Gunakan `js/config.example.js` sebagai template saat setup awal
-- API key digunakan oleh aplikasi di browser. Batasi penggunaannya melalui pengaturan key TMDB dan jangan gunakan secret server-side di aplikasi client-side.
+- Di Vercel (atau saat `TMDB_USE_PROXY=1`), API key TMDB hanya dipakai di server melalui `api/tmdb.js`. Untuk pengembangan lokal tanpa proxy, jangan gunakan secret server-side di aplikasi client-side.
 - Data film dan serial TV berasal dari TMDB
 - Proyek ini dibuat untuk kebutuhan belajar dan eksplorasi frontend, serta tidak berafiliasi secara resmi dengan TMDB
 

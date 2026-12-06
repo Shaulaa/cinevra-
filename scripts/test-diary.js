@@ -45,6 +45,34 @@ assert.deepEqual(entries.slice(0, 2).map(e => e.key), ['tv:1', 'movie:1']);
 entries = run("filterDiaryEntries(getDiaryEntries(), {query: '', type: 'all', year: '', order: 'oldest'})");
 assert.deepEqual(entries.slice(0, 2).map(e => e.key), ['movie:1', 'tv:1']);
 assert.ok(entries.slice(2).every(e => e.watchedOn === ''));
+
+// Filter baru: releaseDecade, ratingRange, runtime, dan extractDiaryRuntime
+const sampleForFilters = [
+  { key: 'movie:10', type: 'movie', id: 10, rating: 10, watchedOn: '2026-01-01', note: '', item: { title: 'Dune', year: '2021', runtime: 155 } },
+  { key: 'movie:11', type: 'movie', id: 11, rating: 8, watchedOn: '2026-01-02', note: '', item: { title: 'Arrival', year: '2016', runtime: 116 } },
+  { key: 'movie:12', type: 'movie', id: 12, rating: 6, watchedOn: '2026-01-03', note: '', item: { title: 'Spirited Away', year: '2001', runtime: 125 } },
+  { key: 'movie:13', type: 'movie', id: 13, rating: 3, watchedOn: '2026-01-04', note: '', item: { title: 'Before Sunrise', year: '1995', runtime: 101 } },
+  { key: 'movie:14', type: 'movie', id: 14, rating: '', watchedOn: '2026-01-05', note: 'Classic', item: { title: 'Persona', year: '1966', runtime: 83 } },
+  { key: 'tv:15', type: 'tv', id: 15, rating: 9, watchedOn: '2026-01-06', note: '', runtime: 48, item: { title: 'Severance', year: '2022' } },
+];
+context.__sampleForFilters = sampleForFilters;
+assert.deepEqual(run("filterDiaryEntries(__sampleForFilters, { releaseDecade: '2020s' }).map(e => e.key)"), ['tv:15', 'movie:10']);
+assert.deepEqual(run("filterDiaryEntries(__sampleForFilters, { releaseDecade: '2010s' }).map(e => e.key)"), ['movie:11']);
+assert.deepEqual(run("filterDiaryEntries(__sampleForFilters, { releaseDecade: '2000s' }).map(e => e.key)"), ['movie:12']);
+assert.deepEqual(run("filterDiaryEntries(__sampleForFilters, { releaseDecade: '1990s' }).map(e => e.key)"), ['movie:13']);
+assert.deepEqual(run("filterDiaryEntries(__sampleForFilters, { releaseDecade: 'older' }).map(e => e.key)"), ['movie:14']);
+assert.deepEqual(run("filterDiaryEntries(__sampleForFilters, { ratingRange: '9-10' }).map(e => e.key)"), ['tv:15', 'movie:10']);
+assert.deepEqual(run("filterDiaryEntries(__sampleForFilters, { ratingRange: '7-8' }).map(e => e.key)"), ['movie:11']);
+assert.deepEqual(run("filterDiaryEntries(__sampleForFilters, { ratingRange: '5-6' }).map(e => e.key)"), ['movie:12']);
+assert.deepEqual(run("filterDiaryEntries(__sampleForFilters, { ratingRange: '1-4' }).map(e => e.key)"), ['movie:13']);
+assert.deepEqual(run("filterDiaryEntries(__sampleForFilters, { ratingRange: 'unrated' }).map(e => e.key)"), ['movie:14']);
+assert.deepEqual(run("filterDiaryEntries(__sampleForFilters, { runtime: 'short' }).map(e => e.key)"), ['tv:15', 'movie:14']);
+assert.deepEqual(run("filterDiaryEntries(__sampleForFilters, { runtime: 'medium' }).map(e => e.key)"), ['movie:13', 'movie:11']);
+assert.deepEqual(run("filterDiaryEntries(__sampleForFilters, { runtime: 'long' }).map(e => e.key)"), ['movie:12', 'movie:10']);
+assert.equal(run("extractDiaryRuntime('movie', { runtime: 142 })"), 142);
+assert.equal(run("extractDiaryRuntime('tv', { episode_run_time: [42, 48] })"), 45);
+assert.equal(run("extractDiaryRuntime('tv', { episode_run_time: [], last_episode_to_air: { runtime: 52 } })"), 52);
+
 values.set('cinevra_personal', '{broken');
 assert.throws(() => run('getDiaryEntries()'));
 values.set('cinevra_personal', '[]');
