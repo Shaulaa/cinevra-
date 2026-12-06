@@ -343,6 +343,7 @@ function openShareModal(listId) {
   body.appendChild(footer);
 
   dialog.appendChild(body);
+  dialog.appendChild(buildDialogCloseButton(dialog));
   dialog.showModal();
 
   // Focus copy button

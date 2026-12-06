@@ -265,12 +265,17 @@
           trigger.setAttribute('aria-expanded', String(!panel.hidden));
           menu.classList.toggle('is-open', !panel.hidden);
         });
+        const head = document.createElement('div'); head.className = 'navbar__account-head';
         const email = document.createElement('span'); email.textContent = state.user.email || 'Your account';
+        const closeBtn = document.createElement('button'); closeBtn.type = 'button'; closeBtn.className = 'navbar__account-close'; closeBtn.setAttribute('aria-label', 'Close account menu');
+        closeBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+        closeBtn.addEventListener('click', () => closeAccountMenu(true));
+        head.append(email, closeBtn);
         const link = document.createElement('a'); link.href = 'account.html'; link.textContent = 'My account';
         const out = document.createElement('button'); out.type = 'button'; out.textContent = 'Sign out';
         out.setAttribute('data-account-signout', '');
         out.addEventListener('click', async () => { out.disabled = true; const { error } = await client.auth.signOut({ scope: 'local' }); if (error) { out.disabled = false; showToast('Could not sign out. Please retry.'); } });
-        panel.append(email, link, out); menu.append(trigger, panel); slot.append(menu);
+        panel.append(head, link, out); menu.append(trigger, panel); slot.append(menu);
       }
     }
     let banner = document.getElementById('libraryBanner');

@@ -879,9 +879,13 @@ input:focus-visible {
 .navbar__account-trigger:focus-visible { outline: 2px solid var(--accent-gold); outline-offset: 3px; }
 .navbar__account-panel { position: absolute; z-index: 5; top: calc(100% + 12px); right: 0; width: min(264px, calc(100vw - 32px)); display: grid; gap: 4px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-elevated); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.25); }
 .navbar__account-panel[hidden] { display: none; }
-.navbar__account-panel span { padding: 8px; color: var(--text-secondary); font-size: 13px; overflow-wrap: anywhere; }
+.navbar__account-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border-soft); }
+.navbar__account-panel span { padding: 4px 8px; color: var(--text-secondary); font-size: 13px; overflow-wrap: anywhere; min-width: 0; }
 .navbar__account-panel a, .navbar__account-panel button { text-align: left; min-height: 44px; padding: 10px 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-primary); font: inherit; }
 .navbar__account-panel a:hover, .navbar__account-panel button:hover { background: var(--surface-hover); }
+.navbar__account-panel .navbar__account-close { flex: 0 0 32px; width: 32px; height: 32px; min-height: 32px; padding: 0; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%; color: var(--text-secondary); cursor: pointer; }
+.navbar__account-panel .navbar__account-close:hover { color: var(--text-primary); border-color: var(--text-muted); background: var(--surface-hover); }
+.navbar__account-panel .navbar__account-close:focus-visible { outline: 2px solid var(--accent-gold); outline-offset: 2px; }
 .navbar__links .navbar__account-mobile { display: none; }
 .library-banner { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px 24px; background: var(--surface); color: var(--text-secondary); font-size: 14px; }
 .library-banner[hidden] { display: none; }
@@ -1851,8 +1855,8 @@ img.img-fallback {
 }
 
 /* judul dialog jangan ketabrak tombol X */
-.dialog--surprise .dialog__header {
-  padding-right: 40px;
+.dialog__header {
+  padding-right: 44px;
 }
 
 .dialog__link-btn {

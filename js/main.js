@@ -2113,6 +2113,7 @@ function openNameDialog({ title, initial = '', confirmLabel = 'Save', onSubmit }
   });
 
   dialog.appendChild(form);
+  dialog.appendChild(buildDialogCloseButton(dialog));
   dialog.showModal();
   input.focus();
   input.select();
@@ -2240,6 +2241,7 @@ function openListPicker(item, onClose) {
   dialog.addEventListener('close', () => {
     if (typeof onClose === 'function') onClose();
   });
+  dialog.appendChild(buildDialogCloseButton(dialog));
   dialog.showModal();
 }
 
@@ -2800,6 +2802,27 @@ function initGenreMultiSelect({ fetchGenres, initialIds = [], onChange }) {
 
       // nama genre dari TMDB -> bikin elemen lalu isi lewat textContent
       panel.innerHTML = '';
+
+      const panelHead = document.createElement('div');
+      panelHead.className = 'multi-select__head';
+      const panelTitle = document.createElement('span');
+      panelTitle.className = 'multi-select__title';
+      panelTitle.textContent = 'Genres';
+      const panelClose = document.createElement('button');
+      panelClose.type = 'button';
+      panelClose.className = 'multi-select__close';
+      panelClose.setAttribute('aria-label', 'Close genres');
+      panelClose.innerHTML =
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+      panelClose.addEventListener('click', () => {
+        panel.classList.remove('is-open');
+        toggle.classList.remove('is-open');
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.focus();
+      });
+      panelHead.append(panelTitle, panelClose);
+      panel.appendChild(panelHead);
+
       genreList.forEach((g) => {
         const label = document.createElement('label');
         label.className = 'multi-select__option';

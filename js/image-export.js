@@ -325,6 +325,7 @@ async function openImageExportDialog(listId) {
     cache.clear();
   });
   dialog.appendChild(body);
+  dialog.appendChild(buildDialogCloseButton(dialog));
   dialog.showModal();
   updatePreview();
 }

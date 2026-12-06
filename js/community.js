@@ -58,6 +58,7 @@ CinevraCloud.boot(async () => {
       catch (error) { message.textContent = error.message; }
       finally { submit.disabled = false; }
     });
+    dialog.append(buildDialogCloseButton(dialog));
     dialog.showModal();
   }
   function saveList(post, items) {
@@ -74,6 +75,7 @@ CinevraCloud.boot(async () => {
       try { const result = await createCustomList(input.value, items); if (result.error) throw Error(result.error); dialog.close(); showToast('A private copy was saved to My Lists.'); }
       catch (error) { message.textContent = error.message; } finally { submit.disabled = false; }
     });
+    dialog.append(buildDialogCloseButton(dialog));
     dialog.showModal();
   }
   function renderPost(post) {
