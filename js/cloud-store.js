@@ -8,10 +8,10 @@
   function flatten(data) {
     const rows = new Map();
     const add = (table, key, row) => rows.set(`${table}:${key}`, { table, row });
-    for (const item of data.cinevra_watchlist) add('watchlist_items', itemKey(item), { media_type: item.type, tmdb_id: item.id, payload: item });
+    data.cinevra_watchlist.forEach((item, index) => add('watchlist_items', itemKey(item), { media_type: item.type, tmdb_id: item.id, payload: item, position: index }));
     for (const list of data.cinevra_lists) {
-      add('custom_lists', list.id, { id: list.id, name: list.name });
-      for (const item of list.items) add('custom_list_items', `${list.id}:${itemKey(item)}`, { list_id: list.id, media_type: item.type, tmdb_id: item.id, payload: item });
+      add('custom_lists', list.id, { id: list.id, name: list.name, ranked: Boolean(list.ranked) });
+      list.items.forEach((item, index) => add('custom_list_items', `${list.id}:${itemKey(item)}`, { list_id: list.id, media_type: item.type, tmdb_id: item.id, payload: item, position: index }));
     }
     for (const [key, record] of Object.entries(data.cinevra_personal)) {
       const match = /^(movie|tv):([1-9]\d*)$/.exec(key);
@@ -85,8 +85,22 @@
       if (expected !== epoch) throw failure('The account changed. Please try again.');
       if (response.some(value => value.error)) throw failure('Your account library could not be loaded. Check your connection and retry.');
       const data = empty();
-      data.cinevra_watchlist = response[0].data.map(row => row.payload);
-      data.cinevra_lists = response[1].data.map(row => ({ id: row.id, name: row.name, items: response[2].data.filter(item => item.list_id === row.id).map(item => item.payload) }));
+      const sortByPosition = list => {
+        const hasPos = list.some(row => typeof row.position === 'number');
+        if (!hasPos) return list;
+        return list.map((row, idx) => ({ row, idx })).sort((a, b) => {
+          const pa = typeof a.row.position === 'number' ? a.row.position : a.idx;
+          const pb = typeof b.row.position === 'number' ? b.row.position : b.idx;
+          return pa - pb || a.idx - b.idx;
+        }).map(entry => entry.row);
+      };
+      data.cinevra_watchlist = sortByPosition(response[0].data).map(row => row.payload);
+      data.cinevra_lists = response[1].data.map(row => {
+        const items = sortByPosition(response[2].data.filter(item => item.list_id === row.id)).map(item => item.payload);
+        const list = { id: row.id, name: row.name, items };
+        if (row.ranked) list.ranked = true;
+        return list;
+      });
       for (const row of response[3].data) data.cinevra_personal[`${row.media_type}:${row.tmdb_id}`] = { rating: row.rating || '', watchedOn: row.watched_on ? String(row.watched_on).slice(0, 10) : '', note: row.note, item: row.item, episodes: [] };
       for (const row of response[4].data) {
         const key = `${row.media_type}:${row.tmdb_id}`;

@@ -9,7 +9,7 @@
    - Supabase (*.supabase.co) & request non-GET: JANGAN pernah di-cache
    ========================================================= */
 
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const SHELL_CACHE = `cinevra-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `cinevra-runtime-${CACHE_VERSION}`;
 const IMAGE_CACHE = `cinevra-tmdb-img-${CACHE_VERSION}`;
@@ -34,6 +34,7 @@ const CORE_SHELL = [
   './js/pwa.js',
   './manifest.webmanifest',
   './assets/images/favicon.svg',
+  './assets/images/icon-192.png',
   './assets/images/apple-touch-icon.png',
   './assets/images/favicon-32.png',
 ];

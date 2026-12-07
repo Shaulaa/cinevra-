@@ -110,5 +110,29 @@ const store = createStore({ storage, client });
   await offlineStore.setUser({ id: 'account-offline' });
   assert.equal(offlineStore.state().offline, false);
 
-  console.log('Cloud storage isolation, failure, account-race, import, offline fallback and entry-level change tests passed');
+  // Ranking & urutan custom list ikut tersinkronisasi lewat position & ranked
+  const rankBefore = empty(), rankAfter = empty();
+  rankBefore.cinevra_lists = [{ id: 'l1', name: 'Top Films', items: [{ id: 1, type: 'movie', title: 'A' }, { id: 2, type: 'movie', title: 'B' }] }];
+  rankAfter.cinevra_lists = [{ id: 'l1', name: 'Top Films', ranked: true, items: [{ id: 2, type: 'movie', title: 'B' }, { id: 1, type: 'movie', title: 'A' }] }];
+  const rankDelta = changes(rankBefore, rankAfter);
+  assert.equal(rankDelta.find(op => op.table === 'custom_lists').row.ranked, true);
+  assert.equal(rankDelta.find(op => op.table === 'custom_list_items' && op.row.tmdb_id === 2).row.position, 0);
+  assert.equal(rankDelta.find(op => op.table === 'custom_list_items' && op.row.tmdb_id === 1).row.position, 1);
+
+  rows.watchlist_items = [
+    { payload: { id: 1, type: 'movie', title: 'Second' }, position: 1 },
+    { payload: { id: 2, type: 'movie', title: 'First' }, position: 0 },
+  ];
+  rows.custom_lists = [{ id: 'l-rank', name: 'Ranked', ranked: true }];
+  rows.custom_list_items = [
+    { list_id: 'l-rank', payload: { id: 10, type: 'movie', title: 'Item 2' }, position: 1 },
+    { list_id: 'l-rank', payload: { id: 20, type: 'movie', title: 'Item 1' }, position: 0 },
+  ];
+  await store.setUser({ id: 'account-ranked' });
+  assert.deepEqual(JSON.parse(store.read('cinevra_watchlist')).map(i => i.title), ['First', 'Second']);
+  const hydratedLists = JSON.parse(store.read('cinevra_lists'));
+  assert.equal(hydratedLists[0].ranked, true);
+  assert.deepEqual(hydratedLists[0].items.map(i => i.title), ['Item 1', 'Item 2']);
+
+  console.log('Cloud storage isolation, failure, account-race, import, offline fallback, ranking/order and entry-level change tests passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });
