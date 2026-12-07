@@ -234,6 +234,13 @@ function fetchMovieDetails(id) {
   return tmdbFetch(`/movie/${id}`);
 }
 
+/**
+ * Mengambil detail franchise / koleksi film (daftar semua judul dalam satu seri).
+ */
+function fetchCollectionDetails(id) {
+  return tmdbFetch(`/collection/${id}`);
+}
+
 function fetchMovieCredits(id) {
   return tmdbFetch(`/movie/${id}/credits`);
 }

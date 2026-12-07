@@ -22,6 +22,9 @@ const reviewState = {
   totalPages: 1,
 };
 
+// simpan state collection yang sedang tampil biar progres watched bisa ikut ke-update
+let currentCollectionState = null;
+
 // detail utama diminta duluan tanpa nunggu sesi akun siap, loadDetail
 // nanti tinggal nebeng request ini atau cache-nya
 (() => {
@@ -98,6 +101,15 @@ async function loadDetail(id, type) {
     setupTrailerButton(videos);
     loadReviews(id, type);
     loadWhereToWatch(id, type);
+
+    // ambil data franchise/collection kalau film masuk seri tertentu (non-blocking)
+    if (type === 'movie' && details.belongs_to_collection && details.belongs_to_collection.id) {
+      loadCollection(details.belongs_to_collection.id, currentItem.id);
+    } else {
+      currentCollectionState = null;
+      const collectionSection = document.getElementById('collectionSection');
+      if (collectionSection) collectionSection.hidden = true;
+    }
 
     // catat sebagai "baru saja dilihat" (localStorage), dipakai buat
     // row "Recently Viewed" di home.html
@@ -752,6 +764,19 @@ async function loadWhereToWatch(id, type) {
 }
 
 /**
+ * Tentukan negara default untuk Where to Watch: utamakan preferensi user
+ * kalau tersedia di judul ini, kalau nggak baru fallback ke ID -> US -> alfabet.
+ */
+function resolveDefaultWatchRegion(availableCountries, preferredRegion) {
+  if (!Array.isArray(availableCountries) || availableCountries.length === 0) return '';
+  const preferred = typeof preferredRegion === 'string' ? preferredRegion.trim().toUpperCase() : '';
+  if (preferred && availableCountries.includes(preferred)) return preferred;
+  if (availableCountries.includes('ID')) return 'ID';
+  if (availableCountries.includes('US')) return 'US';
+  return availableCountries.slice().sort()[0];
+}
+
+/**
  * Section Where to Watch bisa nampilin data provider dari negara mana pun
  * yang tersedia di response TMDB, bukan cuma negara default (ID/US), lewat
  * dropdown pemilih negara. Fetch cuma sekali (loadWhereToWatch), ganti
@@ -774,11 +799,8 @@ function renderWhereToWatch(resultsByCountry) {
 
   section.style.display = 'block';
 
-  const defaultCountry = availableCountries.includes('ID')
-    ? 'ID'
-    : availableCountries.includes('US')
-      ? 'US'
-      : availableCountries.slice().sort()[0];
+  const preferredRegion = typeof getPreferredWatchRegion === 'function' ? getPreferredWatchRegion() : '';
+  const defaultCountry = resolveDefaultWatchRegion(availableCountries, preferredRegion);
 
   countrySelect.innerHTML = '';
   availableCountries
@@ -793,7 +815,16 @@ function renderWhereToWatch(resultsByCountry) {
   countrySelect.value = defaultCountry;
 
   renderWatchProviderGroups(resultsByCountry[defaultCountry]);
-  countrySelect.onchange = () => renderWatchProviderGroups(resultsByCountry[countrySelect.value]);
+  countrySelect.onchange = () => {
+    const selectedCode = countrySelect.value;
+    if (typeof setPreferredWatchRegion === 'function') {
+      setPreferredWatchRegion(selectedCode);
+    }
+    renderWatchProviderGroups(resultsByCountry[selectedCode]);
+    if (typeof showToast === 'function') {
+      showToast('Default streaming region saved');
+    }
+  };
 }
 
 /**
@@ -863,6 +894,227 @@ function buildProviderLogo(provider, watchUrl) {
   }
 
   return tile;
+}
+
+/* =========================================================
+   MOVIE COLLECTION / FRANCHISE
+   Menampilkan daftar film lain dalam satu franchise/koleksi
+   secara kronologis beserta progres berapa yang sudah ditonton.
+   ========================================================= */
+
+/**
+ * Urutkan daftar film dalam koleksi secara kronologis (release_date naik).
+ * Film yang belum punya tanggal rilis (kosong/TBA) ditaruh paling belakang.
+ */
+function sortCollectionParts(parts) {
+  if (!Array.isArray(parts)) return [];
+  return parts
+    .filter((part) => part && part.id != null)
+    .slice()
+    .sort((a, b) => {
+      const dateA = typeof a.release_date === 'string' && a.release_date.trim() ? a.release_date.trim() : '';
+      const dateB = typeof b.release_date === 'string' && b.release_date.trim() ? b.release_date.trim() : '';
+      if (dateA && dateB) {
+        if (dateA !== dateB) return dateA.localeCompare(dateB);
+      } else if (dateA) {
+        return -1;
+      } else if (dateB) {
+        return 1;
+      }
+      return (a.id || 0) - (b.id || 0);
+    });
+}
+
+function isCollectionPartWatched(partId) {
+  const watchedInList = typeof isWatched === 'function' && isWatched(partId, 'movie');
+  const watchedInDiary =
+    typeof getPersonalRecord === 'function' && Boolean(getPersonalRecord('movie', partId)?.watchedOn);
+  return watchedInList || watchedInDiary;
+}
+
+/**
+ * Hitung jumlah film yang sudah ditonton dan persentase progres koleksi.
+ */
+function computeCollectionProgress(parts, checkWatched = isCollectionPartWatched) {
+  const list = Array.isArray(parts) ? parts : [];
+  const total = list.length;
+  let watchedCount = 0;
+  const watchedIds = new Set();
+
+  list.forEach((part) => {
+    if (part && part.id != null && checkWatched(part.id)) {
+      watchedCount += 1;
+      watchedIds.add(part.id);
+    }
+  });
+
+  const percent = total > 0 ? Math.round((watchedCount / total) * 100) : 0;
+  return { watchedCount, total, percent, watchedIds };
+}
+
+function formatCollectionHeading(name) {
+  const trimmed = typeof name === 'string' ? name.trim() : '';
+  if (!trimmed) return 'Movie Collection';
+  return /^the\s+/i.test(trimmed) ? `Part of ${trimmed}` : `Part of the ${trimmed}`;
+}
+
+async function loadCollection(collectionId, currentMovieId) {
+  const section = document.getElementById('collectionSection');
+  if (!section || !collectionId) return;
+
+  try {
+    const collection = await fetchCollectionDetails(collectionId);
+    const sortedParts = sortCollectionParts(collection && collection.parts);
+
+    // cuma tampilkan kalau franchise punya minimal 2 film
+    if (sortedParts.length < 2) {
+      currentCollectionState = null;
+      section.hidden = true;
+      return;
+    }
+
+    currentCollectionState = { collection, sortedParts, currentMovieId };
+    renderCollection(collection, sortedParts, currentMovieId);
+  } catch (error) {
+    // kalau endpoint collection gagal, sembunyikan diam-diam biar halaman detail tetap normal
+    console.error('Gagal memuat data collection:', error);
+    currentCollectionState = null;
+    section.hidden = true;
+  }
+}
+
+function renderCollection(collection, sortedParts, currentMovieId) {
+  const section = document.getElementById('collectionSection');
+  const titleEl = document.getElementById('collectionTitle');
+  const badgeEl = document.getElementById('collectionProgressBadge');
+  const barEl = document.getElementById('collectionProgressBar');
+  const fillEl = document.getElementById('collectionProgressFill');
+  const listEl = document.getElementById('collectionList');
+  if (!section || !titleEl || !badgeEl || !barEl || !fillEl || !listEl) return;
+
+  const progress = computeCollectionProgress(sortedParts);
+
+  titleEl.textContent = formatCollectionHeading(collection && collection.name);
+  badgeEl.textContent = `${progress.watchedCount} of ${progress.total} watched`;
+  barEl.setAttribute('aria-valuenow', String(progress.percent));
+  fillEl.style.width = `${progress.percent}%`;
+
+  listEl.innerHTML = '';
+  sortedParts.forEach((part) => {
+    const isCurrent = part.id === currentMovieId;
+    const watched = progress.watchedIds.has(part.id);
+    listEl.appendChild(buildCollectionCard(part, { isCurrent, watched }));
+  });
+
+  section.hidden = false;
+}
+
+function buildCollectionCard(part, { isCurrent, watched }) {
+  const card = document.createElement('a');
+  card.className = 'collection-card';
+  if (isCurrent) {
+    card.classList.add('is-current');
+    card.setAttribute('aria-current', 'page');
+  }
+  if (watched) card.classList.add('is-watched');
+  card.href = `detail.html?id=${part.id}&type=movie`;
+
+  const posterWrap = document.createElement('div');
+  posterWrap.className = 'collection-card__poster';
+
+  const posterUrl = typeof getImageUrl === 'function' ? getImageUrl(part.poster_path, 'posterSmall') : null;
+  if (posterUrl) {
+    const img = document.createElement('img');
+    img.src = posterUrl;
+    img.alt = part.title ? `Poster ${part.title}` : 'Movie poster';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    if (typeof attachImageFallback === 'function') attachImageFallback(img);
+    posterWrap.appendChild(img);
+  } else {
+    const placeholder = document.createElement('div');
+    placeholder.className = 'collection-card__placeholder';
+    placeholder.textContent = part.title || 'Untitled';
+    posterWrap.appendChild(placeholder);
+  }
+
+  if (isCurrent) {
+    const currentPill = document.createElement('span');
+    currentPill.className = 'collection-card__pill';
+    currentPill.textContent = 'Current';
+    posterWrap.appendChild(currentPill);
+  }
+
+  if (watched) {
+    const watchedBadge = document.createElement('span');
+    watchedBadge.className = 'collection-card__watched';
+    watchedBadge.title = 'Watched';
+    watchedBadge.setAttribute('aria-label', 'Watched');
+    const checkIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    checkIcon.setAttribute('width', '13');
+    checkIcon.setAttribute('height', '13');
+    checkIcon.setAttribute('viewBox', '0 0 24 24');
+    checkIcon.setAttribute('fill', 'none');
+    checkIcon.setAttribute('stroke', 'currentColor');
+    checkIcon.setAttribute('stroke-width', '3');
+    checkIcon.setAttribute('aria-hidden', 'true');
+    const polyline = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    polyline.setAttribute('points', '20 6 9 17 4 12');
+    checkIcon.appendChild(polyline);
+    watchedBadge.appendChild(checkIcon);
+    posterWrap.appendChild(watchedBadge);
+  }
+
+  const body = document.createElement('div');
+  body.className = 'collection-card__body';
+
+  const titleEl = document.createElement('p');
+  titleEl.className = 'collection-card__title';
+  titleEl.textContent = part.title || 'Untitled';
+
+  const metaEl = document.createElement('div');
+  metaEl.className = 'collection-card__meta';
+
+  const yearEl = document.createElement('span');
+  const yearText = typeof formatYear === 'function' ? formatYear(part.release_date) : '';
+  yearEl.textContent = yearText && yearText !== '-' ? yearText : 'TBA';
+  metaEl.appendChild(yearEl);
+
+  if (part.vote_average > 0) {
+    const ratingEl = document.createElement('span');
+    ratingEl.className = 'collection-card__rating';
+    const starIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    starIcon.setAttribute('width', '11');
+    starIcon.setAttribute('height', '11');
+    starIcon.setAttribute('viewBox', '0 0 24 24');
+    starIcon.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z');
+    starIcon.appendChild(path);
+    ratingEl.appendChild(starIcon);
+    const ratingValue = typeof formatRating === 'function' ? formatRating(part.vote_average) : String(part.vote_average);
+    ratingEl.appendChild(document.createTextNode(ratingValue));
+    metaEl.appendChild(ratingEl);
+  }
+
+  body.appendChild(titleEl);
+  body.appendChild(metaEl);
+
+  card.appendChild(posterWrap);
+  card.appendChild(body);
+  return card;
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('watchlist:change', () => {
+    if (currentCollectionState) {
+      renderCollection(
+        currentCollectionState.collection,
+        currentCollectionState.sortedParts,
+        currentCollectionState.currentMovieId
+      );
+    }
+  });
 }
 
 /* =========================================================

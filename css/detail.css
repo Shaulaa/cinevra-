@@ -770,3 +770,229 @@
 .episode-row input { flex-shrink: 0; width: 20px; height: 20px; accent-color: var(--accent-gold); }
 .personal-panel :focus-visible { outline: 2px solid var(--accent-gold); outline-offset: 3px; }
 @media (max-width: 640px) { .personal-panel { padding: 16px; } .personal-form { grid-template-columns: 1fr; } }
+
+/* ---------- MOVIE COLLECTION / FRANCHISE ---------- */
+.detail-collection {
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 22px;
+  margin-bottom: 32px;
+  position: relative;
+  z-index: 1;
+}
+
+.detail-collection[hidden] {
+  display: none;
+}
+
+.detail-collection__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.detail-collection__heading {
+  min-width: 0;
+}
+
+.detail-collection__eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-gold);
+  margin-bottom: 4px;
+}
+
+.detail-collection__title {
+  font-family: var(--font-display);
+  font-size: clamp(18px, 2.2vw, 22px);
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.detail-collection__progress-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-soft);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent-gold-soft);
+  white-space: nowrap;
+}
+
+.detail-collection__bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  overflow: hidden;
+  margin-bottom: 18px;
+}
+
+.detail-collection__bar-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-gold), var(--accent-gold-soft));
+  transition: width 300ms ease;
+}
+
+.detail-collection__track {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+
+.detail-collection__track::-webkit-scrollbar {
+  height: 6px;
+}
+
+.detail-collection__track::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+
+.collection-card {
+  flex: 0 0 148px;
+  display: flex;
+  flex-direction: column;
+  scroll-snap-align: start;
+  text-decoration: none;
+  color: inherit;
+}
+
+.collection-card__poster {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-soft);
+  margin-bottom: 8px;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), border-color var(--transition), box-shadow 280ms ease;
+}
+
+.collection-card:hover .collection-card__poster,
+.collection-card:focus-visible .collection-card__poster {
+  transform: translateY(-4px);
+  border-color: var(--border);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45);
+}
+
+.collection-card.is-current .collection-card__poster {
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 0 1px rgba(227, 179, 65, 0.35);
+}
+
+.collection-card__poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.collection-card__placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  background: var(--bg-elevated);
+}
+
+.collection-card__pill {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(10, 10, 13, 0.84);
+  border: 1px solid var(--accent-gold);
+  color: var(--accent-gold-soft);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.collection-card__watched {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent-gold);
+  color: #0a0a0d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+.collection-card__body {
+  min-width: 0;
+}
+
+.collection-card__title {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+.collection-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.collection-card__rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--accent-gold-soft);
+  font-weight: 600;
+}
+
+.collection-card__rating svg {
+  fill: var(--accent-gold);
+}
+
+@media (max-width: 640px) {
+  .detail-collection {
+    padding: 16px;
+  }
+
+  .collection-card {
+    flex-basis: 128px;
+  }
+}

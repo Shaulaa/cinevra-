@@ -11,6 +11,7 @@ const RECENTLY_VIEWED_MAX = 15;
 const LISTS_STORAGE_KEY = 'cinevra_lists';
 const LIST_NAME_MAX_LENGTH = 40;
 const LISTS_MAX = 20;
+const WATCH_REGION_STORAGE_KEY = 'cinevra_watch_region';
 
 /* =========================================================
    WATCHLIST (localStorage)
@@ -388,4 +389,43 @@ function getListStats() {
   const listsRemaining = Math.max(0, LISTS_MAX - totalLists);
   
   return { totalLists, totalItems, maxItemsInList, listsRemaining };
+}
+
+/* =========================================================
+   DEFAULT STREAMING REGION (localStorage)
+   Menyimpan kode negara 2 huruf ISO (misal 'ID', 'US') pilihan
+   user di Where to Watch supaya diingat di semua halaman detail.
+   ========================================================= */
+
+function getPreferredWatchRegion() {
+  try {
+    const raw = localStorage.getItem(WATCH_REGION_STORAGE_KEY);
+    if (typeof raw !== 'string') return '';
+    const normalized = raw.trim().toUpperCase();
+    return /^[A-Z]{2}$/.test(normalized) ? normalized : '';
+  } catch (error) {
+    return '';
+  }
+}
+
+/**
+ * Simpan atau hapus preferensi region streaming user.
+ * Input kosong/null/undefined menghapus preferensi; input invalid ditolak.
+ * @param {string|null|undefined} code
+ * @returns {string} kode 2 huruf yang tersimpan, atau '' jika dihapus/invalid
+ */
+function setPreferredWatchRegion(code) {
+  try {
+    if (code === null || code === undefined || (typeof code === 'string' && code.trim() === '')) {
+      localStorage.removeItem(WATCH_REGION_STORAGE_KEY);
+      return '';
+    }
+    if (typeof code !== 'string') return '';
+    const normalized = code.trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(normalized)) return '';
+    localStorage.setItem(WATCH_REGION_STORAGE_KEY, normalized);
+    return normalized;
+  } catch (error) {
+    return '';
+  }
 }

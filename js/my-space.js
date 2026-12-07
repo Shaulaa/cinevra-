@@ -5,7 +5,7 @@
 
 // DOM references
 let listsGrid, listDetailGrid, emptyState;
-let myListsHead, listDetailHead, backupRestoreSection;
+let myListsHead, listDetailHead, backupRestoreSection, wrappedSection;
 let createListBtn, emptyCreateBtn;
 let shareListBtn, editListBtn, backToListsBtn;
 let listDetailTitle, listDetailMeta;
@@ -26,6 +26,7 @@ function init() {
   myListsHead = document.getElementById('myListsHead');
   listDetailHead = document.getElementById('listDetailHead');
   backupRestoreSection = document.getElementById('backupRestoreSection');
+  wrappedSection = document.getElementById('wrappedSection');
   createListBtn = document.getElementById('createListBtn');
   emptyCreateBtn = document.getElementById('emptyCreateBtn');
   shareListBtn = document.getElementById('shareListBtn');
@@ -63,6 +64,7 @@ function init() {
     }
   });
 
+  initWrappedSection();
   initCsvImportSection();
 }
 
@@ -78,6 +80,7 @@ function renderListsGrid() {
   if (listDetailHead) listDetailHead.hidden = true;
   if (listsGrid) listsGrid.hidden = false;
   if (listDetailGrid) listDetailGrid.hidden = true;
+  if (wrappedSection) wrappedSection.hidden = false;
   if (backupRestoreSection) backupRestoreSection.hidden = false;
 
   const lists = getCustomLists();
@@ -239,6 +242,7 @@ async function renderListDetail(listId) {
   if (listsGrid) listsGrid.hidden = true;
   if (listDetailGrid) listDetailGrid.hidden = false;
   if (emptyState) emptyState.hidden = true;
+  if (wrappedSection) wrappedSection.hidden = true;
   if (backupRestoreSection) backupRestoreSection.hidden = true;
 
   // update header
@@ -652,6 +656,7 @@ function initCsvImportSection() {
 
         resetUi(true);
         setNotice(summary);
+        if (typeof refreshWrappedSection === 'function') refreshWrappedSection();
         if (typeof showToast === 'function') showToast(summary);
       } catch (error) {
         setError(error?.message || 'Could not complete import. Please try again.');
@@ -659,6 +664,223 @@ function initCsvImportSection() {
         applyBtn.textContent = originalLabel;
       }
     });
+  }
+}
+
+/* =========================================================
+   YEAR IN REVIEW (CINEVRA WRAPPED)
+   ========================================================= */
+
+let wrappedCurrentSummary = null;
+
+function initWrappedSection() {
+  const yearSelect = document.getElementById('wrappedYearSelect');
+  const downloadBtn = document.getElementById('wrappedDownloadBtn');
+  if (!yearSelect || typeof getAvailableWrappedYears !== 'function' || typeof computeYearInReview !== 'function') {
+    return;
+  }
+
+  yearSelect.addEventListener('change', () => {
+    renderWrappedForYear(yearSelect.value);
+  });
+
+  if (downloadBtn) {
+    downloadBtn.addEventListener('click', async () => {
+      if (!wrappedCurrentSummary || wrappedCurrentSummary.totalWatched === 0) return;
+      const labelSpan = downloadBtn.querySelector('span');
+      const originalText = labelSpan ? labelSpan.textContent : downloadBtn.textContent;
+      downloadBtn.disabled = true;
+      if (labelSpan) labelSpan.textContent = 'Generating PNG\u2026';
+
+      try {
+        await downloadWrappedPng(wrappedCurrentSummary);
+      } catch (error) {
+        console.error('Failed to generate Wrapped PNG:', error);
+        if (typeof showToast === 'function') {
+          showToast('Could not generate Wrapped PNG. Please try again.');
+        }
+      } finally {
+        if (labelSpan) labelSpan.textContent = originalText;
+        downloadBtn.disabled = !wrappedCurrentSummary || wrappedCurrentSummary.totalWatched === 0;
+      }
+    });
+  }
+
+  refreshWrappedSection();
+}
+
+function refreshWrappedSection() {
+  const yearSelect = document.getElementById('wrappedYearSelect');
+  if (!yearSelect || typeof getAvailableWrappedYears !== 'function') return;
+
+  const personalMap = typeof readWrappedPersonalMap === 'function' ? readWrappedPersonalMap() : {};
+  const watchlist = typeof getWatchlist === 'function' ? getWatchlist() : [];
+  const years = getAvailableWrappedYears(personalMap, watchlist);
+  const previousValue = yearSelect.value;
+
+  yearSelect.replaceChildren();
+  years.forEach(yr => {
+    const option = document.createElement('option');
+    option.value = yr;
+    option.textContent = yr;
+    yearSelect.appendChild(option);
+  });
+
+  // Pilih tahun yang sama kalau masih tersedia; jika tidak, ambil tahun terbaru yang punya data
+  let selectedYear = years.includes(previousValue) ? previousValue : years[0];
+  if (!previousValue && years.length > 1) {
+    const firstWithData = years.find(yr => computeYearInReview(yr, { personalMap, watchlist }).totalWatched > 0);
+    if (firstWithData) selectedYear = firstWithData;
+  }
+
+  yearSelect.value = selectedYear;
+  renderWrappedForYear(selectedYear);
+}
+
+function renderWrappedForYear(year) {
+  const cardEl = document.getElementById('wrappedCard');
+  const emptyEl = document.getElementById('wrappedEmpty');
+  const emptyTextEl = document.getElementById('wrappedEmptyText');
+  const downloadBtn = document.getElementById('wrappedDownloadBtn');
+  const badgeEl = document.getElementById('wrappedCardBadge');
+  const splitEl = document.getElementById('wrappedCardSplit');
+  const totalEl = document.getElementById('wrappedStatTotal');
+  const totalMetaEl = document.getElementById('wrappedStatTotalMeta');
+  const hoursEl = document.getElementById('wrappedStatHours');
+  const hoursMetaEl = document.getElementById('wrappedStatHoursMeta');
+  const ratingEl = document.getElementById('wrappedStatRating');
+  const ratingMetaEl = document.getElementById('wrappedStatRatingMeta');
+  const monthEl = document.getElementById('wrappedStatMonth');
+  const monthMetaEl = document.getElementById('wrappedStatMonthMeta');
+  const chartEl = document.getElementById('wrappedChart');
+  const topListEl = document.getElementById('wrappedTopList');
+
+  const personalMap = typeof readWrappedPersonalMap === 'function' ? readWrappedPersonalMap() : {};
+  const watchlist = typeof getWatchlist === 'function' ? getWatchlist() : [];
+  const summary = computeYearInReview(year, { personalMap, watchlist });
+  wrappedCurrentSummary = summary;
+
+  if (downloadBtn) {
+    downloadBtn.disabled = summary.totalWatched === 0;
+  }
+
+  if (summary.totalWatched === 0) {
+    if (cardEl) cardEl.hidden = true;
+    if (emptyEl) emptyEl.hidden = false;
+    if (emptyTextEl) {
+      emptyTextEl.textContent = `Log watch dates in your Diary or title pages to unlock your ${summary.year} Year in Review.`;
+    }
+    return;
+  }
+
+  if (emptyEl) emptyEl.hidden = true;
+  if (cardEl) cardEl.hidden = false;
+
+  const moviesLabel = `${summary.moviesCount} ${summary.moviesCount === 1 ? 'Movie' : 'Movies'}`;
+  const tvLabel = `${summary.tvCount} ${summary.tvCount === 1 ? 'TV Show' : 'TV Shows'}`;
+
+  if (badgeEl) badgeEl.textContent = `CINEVRA WRAPPED \u00b7 ${summary.year}`;
+  if (splitEl) splitEl.textContent = `${moviesLabel} \u00b7 ${tvLabel}`;
+
+  if (totalEl) totalEl.textContent = String(summary.totalWatched);
+  if (totalMetaEl) totalMetaEl.textContent = `${moviesLabel} \u00b7 ${tvLabel}`;
+
+  if (hoursEl) hoursEl.textContent = formatWrappedHours(summary.estimatedMinutes);
+  if (hoursMetaEl) hoursMetaEl.textContent = `${summary.estimatedMinutes.toLocaleString()} minutes`;
+
+  if (ratingEl) {
+    ratingEl.textContent = summary.averageRating !== null ? `${summary.averageRating.toFixed(1)} / 10` : '\u2014';
+  }
+  if (ratingMetaEl) {
+    ratingMetaEl.textContent = summary.averageRating !== null ? 'Personal diary average' : 'No ratings logged yet';
+  }
+
+  if (monthEl) {
+    monthEl.textContent = summary.mostActiveMonth ? summary.mostActiveMonth.label : '\u2014';
+  }
+  if (monthMetaEl) {
+    monthMetaEl.textContent = summary.mostActiveMonth
+      ? `${summary.mostActiveMonth.count} ${summary.mostActiveMonth.count === 1 ? 'title' : 'titles'} watched`
+      : 'No activity logged';
+  }
+
+  // Render 12-month CSS activity bar chart
+  if (chartEl) {
+    chartEl.replaceChildren();
+    const maxCount = Math.max(1, ...summary.monthlyCounts);
+    const peakIdx = summary.mostActiveMonth ? summary.mostActiveMonth.monthIndex : -1;
+
+    summary.monthlyCounts.forEach((count, idx) => {
+      const col = document.createElement('div');
+      col.className = 'wrapped-bar-col';
+      if (idx === peakIdx && count > 0) col.classList.add('is-peak');
+      col.title = `${WRAPPED_MONTH_LABELS[idx]}: ${count} ${count === 1 ? 'title' : 'titles'}`;
+
+      const countSpan = document.createElement('span');
+      countSpan.className = 'wrapped-bar-count';
+      countSpan.textContent = count > 0 ? String(count) : '';
+
+      const track = document.createElement('div');
+      track.className = 'wrapped-bar-track';
+
+      const fill = document.createElement('div');
+      fill.className = 'wrapped-bar-fill';
+      fill.style.height = count > 0 ? `${Math.max(10, Math.round((count / maxCount) * 100))}%` : '4px';
+      if (count === 0) fill.classList.add('is-empty');
+
+      track.appendChild(fill);
+
+      const labelSpan = document.createElement('span');
+      labelSpan.className = 'wrapped-bar-label';
+      labelSpan.textContent = WRAPPED_MONTH_SHORT[idx];
+
+      col.append(countSpan, track, labelSpan);
+      chartEl.appendChild(col);
+    });
+  }
+
+  // Render Top Favorites list (aman dari XSS via textContent)
+  if (topListEl) {
+    topListEl.replaceChildren();
+    if (summary.topRated.length === 0) {
+      const emptyLi = document.createElement('li');
+      emptyLi.className = 'wrapped-top-empty';
+      emptyLi.textContent = 'Rate titles in your Diary to highlight your top favorites.';
+      topListEl.appendChild(emptyLi);
+    } else {
+      summary.topRated.forEach((item, index) => {
+        const li = document.createElement('li');
+        li.className = 'wrapped-top-item';
+
+        const rank = document.createElement('span');
+        rank.className = 'wrapped-top-rank';
+        rank.textContent = `#${index + 1}`;
+
+        const main = document.createElement('div');
+        main.className = 'wrapped-top-main';
+
+        const link = document.createElement('a');
+        link.className = 'wrapped-top-title';
+        link.href = `detail.html?type=${encodeURIComponent(item.type)}&id=${encodeURIComponent(item.id)}`;
+        link.textContent = item.title;
+
+        const meta = document.createElement('span');
+        meta.className = 'wrapped-top-meta';
+        meta.textContent = [
+          item.type === 'tv' ? 'TV Show' : 'Movie',
+          item.year,
+        ].filter(Boolean).join(' \u00b7 ');
+
+        main.append(link, meta);
+
+        const ratingBadge = document.createElement('span');
+        ratingBadge.className = 'wrapped-top-rating';
+        ratingBadge.textContent = `\u2605 ${item.rating}/10`;
+
+        li.append(rank, main, ratingBadge);
+        topListEl.appendChild(li);
+      });
+    }
   }
 }
 

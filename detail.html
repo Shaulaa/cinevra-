@@ -197,6 +197,22 @@
         <p class="watch-providers__attribution">Streaming availability data by JustWatch</p>
       </div>
 
+      <!-- ================= MOVIE COLLECTION / FRANCHISE ================= -->
+      <!-- disembunyikan default, baru muncul kalau film masuk franchise (minimal 2 judul) -->
+      <section class="detail-section detail-collection reveal" id="collectionSection" hidden aria-labelledby="collectionTitle">
+        <div class="detail-collection__head">
+          <div class="detail-collection__heading">
+            <p class="detail-collection__eyebrow">Movie Collection</p>
+            <h2 class="detail-collection__title" id="collectionTitle"></h2>
+          </div>
+          <span class="detail-collection__progress-badge" id="collectionProgressBadge"></span>
+        </div>
+        <div class="detail-collection__bar" role="progressbar" id="collectionProgressBar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Collection watched progress">
+          <div class="detail-collection__bar-fill" id="collectionProgressFill"></div>
+        </div>
+        <div class="detail-collection__track" id="collectionList"></div>
+      </section>
+
       <!-- ================= TABS ================= -->
       <div class="detail-tabs" role="tablist" aria-label="Movie or TV show details">
         <button class="detail-tab is-active" id="tabBtn-overview" data-tab="overview" type="button" role="tab" aria-selected="true" aria-controls="tabPanel-overview" tabindex="0">Overview</button>

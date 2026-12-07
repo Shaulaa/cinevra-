@@ -184,6 +184,77 @@
       <button class="btn btn--primary" id="emptyCreateBtn" type="button">Create List</button>
     </div>
 
+    <!-- ================= YEAR IN REVIEW (WRAPPED) ================= -->
+    <section class="wrapped-section" id="wrappedSection" aria-labelledby="wrappedTitle">
+      <div class="wrapped-head">
+        <div>
+          <h2 class="wrapped-head__title" id="wrappedTitle">Year in Review</h2>
+          <p class="wrapped-head__subtitle">A dark-gold snapshot of everything you watched and loved.</p>
+        </div>
+        <div class="wrapped-controls">
+          <label class="wrapped-select-wrap" for="wrappedYearSelect">
+            <span class="sr-only">Select year</span>
+            <select class="wrapped-select" id="wrappedYearSelect" aria-label="Select year for Year in Review"></select>
+          </label>
+          <button class="btn btn--primary" id="wrappedDownloadBtn" type="button" disabled>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Download Wrapped PNG</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="wrapped-card" id="wrappedCard" hidden>
+        <div class="wrapped-card__top">
+          <span class="wrapped-card__badge" id="wrappedCardBadge">CINEVRA WRAPPED</span>
+          <span class="wrapped-card__split" id="wrappedCardSplit"></span>
+        </div>
+
+        <div class="wrapped-stats">
+          <div class="wrapped-stat">
+            <span class="wrapped-stat__label">Titles Watched</span>
+            <strong class="wrapped-stat__value" id="wrappedStatTotal">0</strong>
+            <span class="wrapped-stat__meta" id="wrappedStatTotalMeta"></span>
+          </div>
+          <div class="wrapped-stat">
+            <span class="wrapped-stat__label">Estimated Hours</span>
+            <strong class="wrapped-stat__value" id="wrappedStatHours">0h</strong>
+            <span class="wrapped-stat__meta" id="wrappedStatHoursMeta"></span>
+          </div>
+          <div class="wrapped-stat">
+            <span class="wrapped-stat__label">Average Rating</span>
+            <strong class="wrapped-stat__value" id="wrappedStatRating">—</strong>
+            <span class="wrapped-stat__meta" id="wrappedStatRatingMeta"></span>
+          </div>
+          <div class="wrapped-stat">
+            <span class="wrapped-stat__label">Most Active Month</span>
+            <strong class="wrapped-stat__value" id="wrappedStatMonth">—</strong>
+            <span class="wrapped-stat__meta" id="wrappedStatMonthMeta"></span>
+          </div>
+        </div>
+
+        <div class="wrapped-body">
+          <div class="wrapped-panel">
+            <h3 class="wrapped-panel__heading">Monthly Activity</h3>
+            <div class="wrapped-chart" id="wrappedChart" aria-label="Monthly watch activity chart"></div>
+          </div>
+
+          <div class="wrapped-panel">
+            <h3 class="wrapped-panel__heading">Top Favorites</h3>
+            <ol class="wrapped-top-list" id="wrappedTopList"></ol>
+          </div>
+        </div>
+      </div>
+
+      <div class="wrapped-empty" id="wrappedEmpty" hidden>
+        <p class="wrapped-empty__text" id="wrappedEmptyText"></p>
+        <a class="btn btn--outline" href="diary.html">Open Watching Diary</a>
+      </div>
+    </section>
+
     <!-- ================= BACKUP & RESTORE ================= -->
     <section class="backup-restore" id="backupRestoreSection" aria-labelledby="backupRestoreTitle">
       <div class="backup-restore__head">
@@ -302,6 +373,7 @@
   <script src="js/library.js"></script>
   <script src="js/image-export.js"></script>
   <script src="js/csv-import.js"></script>
+  <script src="js/wrapped.js"></script>
   <script src="js/my-space.js"></script>
   <script src="js/pwa.js"></script>
 </body>
