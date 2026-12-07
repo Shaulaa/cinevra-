@@ -50,7 +50,18 @@ function encodeListToURL(list, baseURL = 'shared.html') {
     params.set('r', '1');
   }
   
-  // gabungkan base URL dengan hash
+  // di Vercel, pakai route /share/list?... biar preview link (WhatsApp/Discord/X)
+  // menampilkan judul, deskripsi, dan poster asli list-nya
+  const sharePreviewBase =
+    baseURL === 'shared.html' &&
+    typeof window !== 'undefined' &&
+    window.CINEVRA_CONFIG &&
+    window.CINEVRA_CONFIG.SHARE_PREVIEW_URL;
+  if (sharePreviewBase) {
+    return `${window.location.origin}${sharePreviewBase}/list?${params.toString()}`;
+  }
+
+  // gabungkan base URL dengan hash (dev lokal & fallback statis)
   const origin = window.location.origin + window.location.pathname.replace(/[^\/]+$/, '');
   return `${origin}${baseURL}#${params.toString()}`;
 }
@@ -62,10 +73,12 @@ function encodeListToURL(list, baseURL = 'shared.html') {
  */
 function decodeURLToListData(urlString) {
   try {
-    // extract hash dari URL
+    // extract hash (#...) atau query (?...) dari URL
     let hash = urlString;
     if (urlString.includes('#')) {
       hash = urlString.split('#')[1];
+    } else if (urlString.includes('?')) {
+      hash = urlString.split('?')[1];
     }
     if (!hash) return null;
     

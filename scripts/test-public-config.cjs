@@ -30,6 +30,7 @@ try {
   const proxyCtx = vm.createContext({ window: {} });
   vm.runInContext(proxyRaw, proxyCtx);
   assert.equal(proxyCtx.window.CINEVRA_CONFIG.TMDB_PROXY_URL, '/api/tmdb');
+  assert.equal(proxyCtx.window.CINEVRA_CONFIG.SHARE_PREVIEW_URL, '/share');
   assert.equal(proxyCtx.window.CINEVRA_CONFIG.TMDB_API_KEY, '');
 
   // mode proxy otomatis aktif di Vercel
@@ -39,6 +40,7 @@ try {
   const vercelCtx = vm.createContext({ window: {} });
   vm.runInContext(vercelRaw, vercelCtx);
   assert.equal(vercelCtx.window.CINEVRA_CONFIG.TMDB_PROXY_URL, '/api/tmdb');
+  assert.equal(vercelCtx.window.CINEVRA_CONFIG.SHARE_PREVIEW_URL, '/share');
   assert.equal(vercelCtx.window.CINEVRA_CONFIG.TMDB_API_KEY, '');
 
   assert.notEqual(run({ SUPABASE_URL: 'https://example.supabase.co' }).status, 0);

@@ -1,5 +1,26 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/share/:type(movie|tv)/:id(\\d+)",
+      "destination": "/api/share?kind=title&type=:type&id=:id"
+    },
+    {
+      "source": "/share/list",
+      "destination": "/api/share?kind=list"
+    },
+    {
+      "source": "/detail.html",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Twitterbot|WhatsApp|Discordbot|TelegramBot|Slackbot|LinkedInBot|SkypeUriPreview|Pinterest|vkShare|redditbot|Embedly|Applebot).*"
+        }
+      ],
+      "destination": "/api/share?kind=title&bot=1"
+    }
+  ],
   "headers": [
     {
       "source": "/(css|js)/(.*)",

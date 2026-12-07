@@ -245,6 +245,39 @@ function renderDetail(item) {
       updateDetailListBtn(listBtn, watchlistItem);
     });
   });
+
+  // tombol Share: di Vercel pakai /share/<type>/<id> biar preview OG tampil poster & judul asli
+  const shareBtn = document.getElementById('detailShareBtn');
+  if (shareBtn) {
+    shareBtn.addEventListener('click', async () => {
+      const shareUrl = buildDetailShareUrl(item.type, item.id);
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: `${item.title} — Cinevra`, url: shareUrl });
+          return;
+        } catch (error) {
+          if (error && error.name === 'AbortError') return;
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        showToast('Link copied to clipboard');
+      } catch {
+        showToast(shareUrl);
+      }
+    });
+  }
+}
+
+function buildDetailShareUrl(type, id) {
+  const previewBase =
+    typeof window !== 'undefined' &&
+    window.CINEVRA_CONFIG &&
+    window.CINEVRA_CONFIG.SHARE_PREVIEW_URL;
+  if (previewBase && window.location && window.location.origin && window.location.origin !== 'null') {
+    return `${window.location.origin}${previewBase}/${type}/${id}`;
+  }
+  return window.location ? window.location.href : `detail.html?id=${id}&type=${type}`;
 }
 
 function updateDetailListBtn(btn, item) {

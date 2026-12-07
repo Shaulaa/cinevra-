@@ -32,7 +32,7 @@ const outputPath = path.join(__dirname, '..', 'js', 'config.js');
 
 const config = {
   TMDB_API_KEY: useProxy ? '' : apiKey,
-  ...(useProxy ? { TMDB_PROXY_URL: '/api/tmdb' } : {}),
+  ...(useProxy ? { TMDB_PROXY_URL: '/api/tmdb', SHARE_PREVIEW_URL: '/share' } : {}),
   SUPABASE_URL: process.env.SUPABASE_URL || '',
   SUPABASE_PUBLISHABLE_KEY: process.env.SUPABASE_PUBLISHABLE_KEY || '',
 };

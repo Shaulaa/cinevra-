@@ -23,8 +23,8 @@ async function init() {
   errorState = document.getElementById('errorState');
   importListBtn = document.getElementById('importListBtn');
 
-  // Parse URL hash
-  const hash = window.location.hash;
+  // Parse URL hash (atau query fallback untuk link /share/list?...)
+  const hash = window.location.hash || window.location.search;
   if (!hash) {
     showError('No list data found in URL');
     return;

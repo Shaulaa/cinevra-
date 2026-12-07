@@ -203,11 +203,14 @@ function extractSharedHashFromInput(rawInput) {
 
   let hashPart = trimmed;
   const hashIndex = trimmed.indexOf('#');
+  const queryIndex = trimmed.indexOf('?');
   if (hashIndex !== -1) {
     hashPart = trimmed.slice(hashIndex + 1);
+  } else if (queryIndex !== -1) {
+    hashPart = trimmed.slice(queryIndex + 1);
   }
 
-  hashPart = hashPart.replace(/^#/, '').trim();
+  hashPart = hashPart.replace(/^[#?]/, '').trim();
   if (!hashPart) return null;
 
   // Pastikan minimal ada parameter v= dan i= biar gak nerima URL asal-asalan
