@@ -35,6 +35,7 @@ CinevraCloud.boot( () => {
   loadWhenNear('genreChipRow', loadGenreChips);
 
   loadContinueWatchlistRow(); // dari localStorage, gak perlu ditunggu progress bar
+  loadContinueTVRow(); // progres episode TV dari catatan personal
   loadComingUpFromWatchlist(); // jalan di background, tidak menghambat render awal
   loadRecentlyViewedRow();
   bindRecentlyViewedClear();
@@ -44,11 +45,15 @@ CinevraCloud.boot( () => {
   bindHeroAutoplayPause();
   bindHeroSwipe();
 
-  // render ulang row "Continue Your Watchlist" & "Coming Up" tiap kali ada perubahan
-  // watchlist di halaman ini (klik wishlist di hero atau di row manapun)
+  // render ulang row "Continue Your Watchlist", "Continue Watching TV", & "Coming Up"
+  // tiap kali ada perubahan watchlist atau sinkronisasi library di halaman ini
   window.addEventListener('watchlist:change', () => {
     loadContinueWatchlistRow();
+    loadContinueTVRow();
     loadComingUpFromWatchlist();
+  });
+  window.addEventListener('library:state', () => {
+    loadContinueTVRow();
   });
 });
 
@@ -516,6 +521,299 @@ function loadContinueWatchlistRow() {
     );
   });
   deferRowPosters(row);
+}
+
+/* =========================================================
+   CONTINUE WATCHING TV (progres episode dari cinevra_personal)
+   ========================================================= */
+
+const CONTINUE_TV_MAX_ITEMS = 12;
+const CONTINUE_TV_FETCH_CONCURRENCY = 4;
+let continueTVToken = 0;
+
+/**
+ * Parse key episode berformat "S:E" (misal "2:5") jadi { season, episode }.
+ * Mengembalikan null kalau format tidak valid atau angka season/episode < 1.
+ */
+function parseEpisodeKey(key) {
+  if (typeof key !== 'string') return null;
+  const match = /^(\d+):(\d+)$/.exec(key);
+  if (!match) return null;
+  const season = Number(match[1]);
+  const episode = Number(match[2]);
+  if (!Number.isSafeInteger(season) || !Number.isSafeInteger(episode)) return null;
+  if (season < 1 || episode < 1) return null;
+  return { season, episode };
+}
+
+/**
+ * Ekstrak daftar serial TV yang punya minimal 1 episode ditonton dari
+ * peta catatan personal (`cinevra_personal`), lengkap dengan episode terakhir
+ * yang ditonton, tebakan "Up next", dan fallback metadata dari watchlist.
+ */
+function computeContinueTVEntries(personalMap, watchlist = []) {
+  if (!personalMap || typeof personalMap !== 'object' || Array.isArray(personalMap)) {
+    return [];
+  }
+
+  // index watchlist khusus TV biar lookup metadata O(1)
+  const watchlistById = new Map();
+  if (Array.isArray(watchlist)) {
+    watchlist.forEach((item) => {
+      if (item && item.type === 'tv' && item.id != null) {
+        watchlistById.set(String(item.id), item);
+      }
+    });
+  }
+
+  const entries = [];
+  Object.entries(personalMap).forEach(([key, record]) => {
+    const match = /^tv:([1-9]\d*)$/.exec(key);
+    if (!match) return;
+    const id = Number(match[1]);
+    if (!Number.isSafeInteger(id)) return;
+    if (!record || typeof record !== 'object' || !Array.isArray(record.episodes)) return;
+
+    // parse dan deduplikasi key episode yang valid supaya jumlah tontonan akurat
+    const uniqueEpisodes = new Map();
+    record.episodes.forEach((epKey) => {
+      const parsed = parseEpisodeKey(epKey);
+      if (!parsed) return;
+      uniqueEpisodes.set(`${parsed.season}:${parsed.episode}`, parsed);
+    });
+    if (uniqueEpisodes.size === 0) return;
+
+    // cari episode tertinggi secara numerik (season desc, lalu episode desc)
+    const sortedEpisodes = [...uniqueEpisodes.values()].sort(
+      (a, b) => (b.season - a.season) || (b.episode - a.episode)
+    );
+    const highest = sortedEpisodes[0];
+
+    const recordItem = record.item && typeof record.item === 'object' ? record.item : null;
+    const wlItem = watchlistById.get(String(id)) || null;
+
+    const title = (recordItem && typeof recordItem.title === 'string' && recordItem.title.trim())
+      || (wlItem && typeof wlItem.title === 'string' && wlItem.title.trim())
+      || '';
+    const posterPath = (recordItem && typeof recordItem.posterPath === 'string' && recordItem.posterPath.trim())
+      || (wlItem && typeof wlItem.posterPath === 'string' && wlItem.posterPath.trim())
+      || null;
+    const year = (recordItem && recordItem.year ? String(recordItem.year) : '')
+      || (wlItem && wlItem.year ? String(wlItem.year) : '')
+      || '';
+    const watchedOn = typeof record.watchedOn === 'string' ? record.watchedOn.trim() : '';
+
+    entries.push({
+      id,
+      type: 'tv',
+      title,
+      posterPath,
+      year,
+      watchedCount: uniqueEpisodes.size,
+      watchedOn,
+      lastSeason: highest.season,
+      lastEpisode: highest.episode,
+      lastWatched: { season: highest.season, episode: highest.episode },
+      lastLabel: `S${highest.season} \u00b7 E${highest.episode}`,
+      upNextLabel: `Up next: S${highest.season} \u00b7 E${highest.episode + 1}`,
+    });
+  });
+
+  // urutkan berdasarkan tanggal tonton terbaru, lalu jumlah episode terbanyak
+  entries.sort((a, b) => {
+    if (a.watchedOn !== b.watchedOn) {
+      return b.watchedOn > a.watchedOn ? 1 : -1;
+    }
+    if (a.watchedCount !== b.watchedCount) {
+      return b.watchedCount - a.watchedCount;
+    }
+    return a.id - b.id;
+  });
+
+  return entries.slice(0, CONTINUE_TV_MAX_ITEMS);
+}
+
+/**
+ * Hitung label "Up next" yang akurat berdasarkan detail serial dari TMDB:
+ * - kalau sudah sampai episode terbaru yang tayang -> "Caught up"
+ * - kalau season berjalan sudah tamat & ada season berikutnya -> "Up next: S{s+1} · E1"
+ * - kalau sudah tamat di season terakhir -> "Caught up"
+ * - selain itu -> "Up next: S{s} · E{e+1}"
+ */
+function resolveContinueTVUpNext(lastSeason, lastEpisode, details) {
+  const fallback = {
+    label: `Up next: S${lastSeason} \u00b7 E${lastEpisode + 1}`,
+    caughtUp: false,
+  };
+  if (!details || typeof details !== 'object') return fallback;
+
+  const aired = details.last_episode_to_air;
+  if (
+    aired &&
+    typeof aired === 'object' &&
+    Number.isInteger(aired.season_number) && aired.season_number > 0 &&
+    Number.isInteger(aired.episode_number) && aired.episode_number > 0
+  ) {
+    const reachedLatestAired = lastSeason > aired.season_number
+      || (lastSeason === aired.season_number && lastEpisode >= aired.episode_number);
+    if (reachedLatestAired) {
+      return { label: 'Caught up', caughtUp: true };
+    }
+  }
+
+  const seasons = (Array.isArray(details.seasons) ? details.seasons : [])
+    .filter((s) => s && Number.isInteger(s.season_number) && s.season_number > 0 && Number.isInteger(s.episode_count) && s.episode_count > 0)
+    .sort((a, b) => a.season_number - b.season_number);
+
+  const currentSeason = seasons.find((s) => s.season_number === lastSeason);
+  if (currentSeason && lastEpisode >= currentSeason.episode_count) {
+    const nextSeason = seasons.find((s) => s.season_number > lastSeason);
+    if (nextSeason) {
+      return {
+        label: `Up next: S${nextSeason.season_number} \u00b7 E1`,
+        caughtUp: false,
+      };
+    }
+    return { label: 'Caught up', caughtUp: true };
+  }
+
+  return fallback;
+}
+
+/**
+ * Baca peta catatan personal mentah dari CinevraCloud / localStorage.
+ */
+function readPersonalRecordsMap() {
+  try {
+    const raw = typeof CinevraCloud !== 'undefined' && typeof CinevraCloud.read === 'function'
+      ? CinevraCloud.read('cinevra_personal')
+      : (typeof localStorage !== 'undefined' ? localStorage.getItem('cinevra_personal') : null);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function setContinueTVPoster(posterEl, posterPath, fallbackTitle) {
+  posterEl.innerHTML = '';
+  const posterUrl = posterPath && typeof getImageUrl === 'function'
+    ? getImageUrl(posterPath, 'posterTiny')
+    : null;
+  if (posterUrl) {
+    const img = document.createElement('img');
+    img.src = posterUrl;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    if (typeof attachImageFallback === 'function') attachImageFallback(img);
+    posterEl.appendChild(img);
+    return;
+  }
+  const initial = fallbackTitle ? Array.from(fallbackTitle)[0] : 'TV';
+  posterEl.textContent = initial || 'TV';
+}
+
+function applyContinueTVDetails(target, details) {
+  const { entry, posterEl, titleEl, pillEl } = target;
+  const resolvedTitle = (typeof details.name === 'string' && details.name.trim())
+    || (typeof details.title === 'string' && details.title.trim())
+    || entry.title
+    || 'TV Show';
+  titleEl.textContent = resolvedTitle;
+
+  const resolvedPoster = entry.posterPath
+    || (typeof details.poster_path === 'string' && details.poster_path.trim() ? details.poster_path : null);
+  if (!entry.posterPath && resolvedPoster) {
+    setContinueTVPoster(posterEl, resolvedPoster, resolvedTitle);
+  } else if (!resolvedPoster) {
+    setContinueTVPoster(posterEl, null, resolvedTitle);
+  }
+
+  const upNext = resolveContinueTVUpNext(entry.lastSeason, entry.lastEpisode, details);
+  pillEl.textContent = upNext.label;
+  pillEl.classList.toggle('continue-tv-card__pill--caught-up', Boolean(upNext.caughtUp));
+}
+
+async function hydrateContinueTVCards(targets, token, concurrency = CONTINUE_TV_FETCH_CONCURRENCY) {
+  if (!targets.length || typeof fetchTVDetails !== 'function') return;
+  let cursor = 0;
+  const workerCount = Math.min(concurrency, targets.length);
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (cursor < targets.length) {
+      if (token !== continueTVToken) return;
+      const target = targets[cursor++];
+      try {
+        const details = await fetchTVDetails(target.entry.id);
+        if (token !== continueTVToken || !details || typeof details !== 'object') continue;
+        applyContinueTVDetails(target, details);
+      } catch {
+        // kalau detail gagal diambil, biarkan tampilan awal tanpa memunculkan error
+      }
+    }
+  });
+  await Promise.all(workers);
+}
+
+function loadContinueTVRow() {
+  const section = document.getElementById('continueTVSection');
+  const row = document.getElementById('continueTVRow');
+  if (!section || !row) return;
+
+  const token = ++continueTVToken;
+  const personalMap = readPersonalRecordsMap();
+  const watchlist = typeof getWatchlist === 'function' ? getWatchlist() : [];
+  const entries = computeContinueTVEntries(personalMap, watchlist);
+
+  if (entries.length === 0) {
+    section.style.display = 'none';
+    row.innerHTML = '';
+    return;
+  }
+
+  section.style.display = 'block';
+  section.classList.add('is-visible');
+  row.innerHTML = '';
+
+  const needsHydration = [];
+
+  entries.forEach((entry) => {
+    const card = document.createElement('a');
+    card.className = 'continue-tv-card';
+    card.href = `detail.html?id=${entry.id}&type=tv#episodeSection`;
+
+    const posterEl = document.createElement('div');
+    posterEl.className = 'continue-tv-card__poster';
+    setContinueTVPoster(posterEl, entry.posterPath, entry.title);
+
+    const bodyEl = document.createElement('div');
+    bodyEl.className = 'continue-tv-card__body';
+
+    const pillEl = document.createElement('span');
+    pillEl.className = 'continue-tv-card__pill';
+    pillEl.textContent = entry.upNextLabel;
+
+    const titleEl = document.createElement('h3');
+    titleEl.className = 'continue-tv-card__title';
+    titleEl.textContent = entry.title || 'TV Show';
+
+    const metaEl = document.createElement('p');
+    metaEl.className = 'continue-tv-card__meta';
+    metaEl.textContent = `${entry.watchedCount} ${entry.watchedCount === 1 ? 'episode' : 'episodes'} watched`;
+
+    bodyEl.append(pillEl, titleEl, metaEl);
+    card.append(posterEl, bodyEl);
+    row.appendChild(card);
+
+    if (!entry.title || !entry.posterPath) {
+      needsHydration.push({ entry, posterEl, titleEl, pillEl });
+    }
+  });
+
+  if (needsHydration.length > 0) {
+    hydrateContinueTVCards(needsHydration, token, CONTINUE_TV_FETCH_CONCURRENCY);
+  }
 }
 
 /* =========================================================

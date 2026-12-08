@@ -8,6 +8,8 @@
 const WATCHLIST_STORAGE_KEY = 'cinevra_watchlist';
 const RECENTLY_VIEWED_KEY = 'cinevra_recently_viewed';
 const RECENTLY_VIEWED_MAX = 15;
+const RECENT_SEARCHES_KEY = 'cinevra_recent_searches';
+const RECENT_SEARCHES_MAX = 8;
 const LISTS_STORAGE_KEY = 'cinevra_lists';
 const LIST_NAME_MAX_LENGTH = 40;
 const LISTS_MAX = 20;
@@ -177,6 +179,102 @@ function addRecentlyViewed(item) {
  */
 function clearRecentlyViewed() {
   localStorage.removeItem(RECENTLY_VIEWED_KEY);
+}
+
+/* =========================================================
+   RECENT SEARCHES (localStorage)
+   Menyimpan riwayat kata kunci pencarian terakhir (maksimal 8)
+   supaya user gampang ngulang pencarian dari navbar atau search.html.
+   ========================================================= */
+
+function notifyRecentSearchesChange(list) {
+  if (
+    typeof window !== 'undefined' &&
+    window &&
+    typeof window.dispatchEvent === 'function' &&
+    typeof CustomEvent === 'function'
+  ) {
+    window.dispatchEvent(new CustomEvent('recentSearches:change', { detail: list }));
+  }
+}
+
+function getRecentSearches() {
+  try {
+    const raw = localStorage.getItem(RECENT_SEARCHES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item) => typeof item === 'string')
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .slice(0, RECENT_SEARCHES_MAX);
+  } catch (error) {
+    // kalau data di localStorage rusak/corrupt atau akses ditolak, mulai dari array kosong
+    return [];
+  }
+}
+
+/**
+ * Menambah satu query ke riwayat pencarian.
+ * Query dipangkas spasinya, diabaikan kalau < 2 atau > 80 karakter,
+ * dideduplikasi tanpa peduli huruf besar/kecil (yang terbaru ditaruh paling depan),
+ * lalu dibatasi maksimal RECENT_SEARCHES_MAX item.
+ * @param {string} query
+ * @returns {string[]} daftar riwayat pencarian terbaru
+ */
+function addRecentSearch(query) {
+  try {
+    const current = getRecentSearches();
+    if (typeof query !== 'string') return current;
+    const cleaned = query.trim();
+    if (cleaned.length < 2 || cleaned.length > 80) return current;
+
+    const lowered = cleaned.toLowerCase();
+    const next = [
+      cleaned,
+      ...current.filter((item) => item.toLowerCase() !== lowered),
+    ].slice(0, RECENT_SEARCHES_MAX);
+
+    localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
+    notifyRecentSearchesChange(next);
+    return next;
+  } catch (error) {
+    return [];
+  }
+}
+
+/**
+ * Menghapus satu kata kunci dari riwayat pencarian (case-insensitive).
+ * @param {string} query
+ * @returns {string[]} daftar riwayat pencarian terbaru
+ */
+function removeRecentSearch(query) {
+  try {
+    const current = getRecentSearches();
+    if (typeof query !== 'string') return current;
+    const lowered = query.trim().toLowerCase();
+    if (!lowered) return current;
+
+    const next = current.filter((item) => item.toLowerCase() !== lowered);
+    localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
+    notifyRecentSearchesChange(next);
+    return next;
+  } catch (error) {
+    return [];
+  }
+}
+
+/**
+ * Mengosongkan seluruh riwayat pencarian dari localStorage.
+ */
+function clearRecentSearches() {
+  try {
+    localStorage.removeItem(RECENT_SEARCHES_KEY);
+    notifyRecentSearchesChange([]);
+  } catch (error) {
+    // abaikan kalau localStorage gak tersedia/akses ditolak
+  }
 }
 
 /* =========================================================

@@ -76,6 +76,7 @@ function bindSearchEvents() {
   const tabs = document.getElementById('searchTabs');
   const pageInput = document.getElementById('pageSearchInput');
   const clearBtn = document.getElementById('pageSearchClearBtn');
+  const clearHistoryBtn = document.getElementById('clearRecentSearchesBtn');
   const loadMoreBtn = document.getElementById('loadMoreBtn');
 
   setActiveTab(searchState.tab);
@@ -115,6 +116,79 @@ function bindSearchEvents() {
     searchState.page += 1;
     loadResults({ reset: false });
   });
+
+  if (clearHistoryBtn) {
+    clearHistoryBtn.addEventListener('click', () => {
+      if (typeof clearRecentSearches === 'function') clearRecentSearches();
+      renderRecentSearchesBar();
+    });
+  }
+
+  // sinkronkan bar riwayat kalau user hapus/bersihin dari dropdown navbar
+  window.addEventListener('recentSearches:change', () => {
+    renderRecentSearchesBar();
+  });
+}
+
+/**
+ * Merender bar chip riwayat pencarian di bawah search bar search.html.
+ * Disembunyikan otomatis kalau belum ada riwayat.
+ */
+function renderRecentSearchesBar() {
+  const section = document.getElementById('recentSearchesSection');
+  const listEl = document.getElementById('recentSearchesList');
+  if (!section || !listEl) return;
+
+  const history = typeof getRecentSearches === 'function' ? getRecentSearches() : [];
+  listEl.innerHTML = '';
+
+  if (history.length === 0) {
+    section.hidden = true;
+    return;
+  }
+
+  const activeLower = searchState.query.trim().toLowerCase();
+
+  history.forEach((term) => {
+    const chip = document.createElement('span');
+    chip.className = 'recent-searches__chip';
+    if (activeLower && term.toLowerCase() === activeLower) {
+      chip.classList.add('is-active');
+    }
+
+    const chipBtn = document.createElement('button');
+    chipBtn.type = 'button';
+    chipBtn.className = 'recent-searches__chip-btn';
+    chipBtn.textContent = term;
+    chipBtn.addEventListener('click', () => {
+      const pageInput = document.getElementById('pageSearchInput');
+      if (pageInput) pageInput.value = term;
+      if (term === searchState.query) {
+        if (typeof addRecentSearch === 'function') addRecentSearch(term);
+        renderRecentSearchesBar();
+        return;
+      }
+      changeQuery(term);
+    });
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'recent-searches__chip-remove';
+    removeBtn.setAttribute('aria-label', `Remove ${term}`);
+    removeBtn.innerHTML =
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+    removeBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (typeof removeRecentSearch === 'function') removeRecentSearch(term);
+      renderRecentSearchesBar();
+    });
+
+    chip.appendChild(chipBtn);
+    chip.appendChild(removeBtn);
+    listEl.appendChild(chip);
+  });
+
+  section.hidden = false;
 }
 
 function switchTab(tab, options) {
@@ -139,6 +213,10 @@ function changeQuery(query) {
  * dan muat hasil di tab yang lagi aktif.
  */
 function runSearch() {
+  if (searchState.query.length >= 2 && typeof addRecentSearch === 'function') {
+    addRecentSearch(searchState.query);
+  }
+  renderRecentSearchesBar();
   loadCounts();
   loadResults({ reset: true });
 }

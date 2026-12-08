@@ -312,6 +312,10 @@ function initNavbarSearch() {
     if (activeController) activeController.abort();
 
     if (query.length < 2) {
+      if (query.length === 0 && document.activeElement === input) {
+        renderRecentSearchesDropdown(resultsBox);
+        return;
+      }
       resultsBox.classList.remove('is-open');
       resultsBox.innerHTML = '';
       return;
@@ -334,9 +338,20 @@ function initNavbarSearch() {
     }
   }, 250);
 
-  input.addEventListener('input', () => runSearch(input.value.trim()));
+  input.addEventListener('input', () => {
+    const value = input.value.trim();
+    if (value === '') {
+      if (activeController) activeController.abort();
+      renderRecentSearchesDropdown(resultsBox);
+    }
+    runSearch(value);
+  });
 
   input.addEventListener('focus', () => {
+    if (input.value.trim() === '') {
+      renderRecentSearchesDropdown(resultsBox);
+      return;
+    }
     if (resultsBox.innerHTML.trim()) resultsBox.classList.add('is-open');
   });
 
@@ -344,6 +359,7 @@ function initNavbarSearch() {
     event.preventDefault();
     const query = input.value.trim();
     if (query) {
+      if (typeof addRecentSearch === 'function') addRecentSearch(query);
       window.location.href = `search.html?q=${encodeURIComponent(query)}`;
     }
   });
@@ -363,6 +379,99 @@ function initNavbarSearch() {
       input.blur();
     }
   });
+}
+
+/**
+ * Merender daftar riwayat pencarian terakhir (recent searches) di dalam
+ * dropdown search navbar saat kotak input difokuskan dan masih kosong.
+ * Semua teks dari riwayat dipasang lewat textContent supaya aman dari XSS.
+ */
+function renderRecentSearchesDropdown(resultsBox) {
+  const history = typeof getRecentSearches === 'function' ? getRecentSearches() : [];
+  resultsBox.innerHTML = '';
+
+  if (history.length === 0) {
+    resultsBox.classList.remove('is-open');
+    return;
+  }
+
+  const wrap = document.createElement('div');
+  wrap.className = 'search-history';
+
+  const header = document.createElement('div');
+  header.className = 'search-history__header';
+
+  const title = document.createElement('span');
+  title.className = 'search-history__title';
+  title.textContent = 'Recent searches';
+
+  const actions = document.createElement('div');
+  actions.className = 'search-history__actions';
+
+  const clearBtn = document.createElement('button');
+  clearBtn.type = 'button';
+  clearBtn.className = 'search-history__clear';
+  clearBtn.textContent = 'Clear';
+  clearBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (typeof clearRecentSearches === 'function') clearRecentSearches();
+    resultsBox.innerHTML = '';
+    resultsBox.classList.remove('is-open');
+  });
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'search-history__close';
+  closeBtn.setAttribute('aria-label', 'Close recent searches');
+  closeBtn.innerHTML =
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+  closeBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    resultsBox.classList.remove('is-open');
+  });
+
+  actions.appendChild(clearBtn);
+  actions.appendChild(closeBtn);
+  header.appendChild(title);
+  header.appendChild(actions);
+
+  const chips = document.createElement('div');
+  chips.className = 'search-history__chips';
+
+  history.forEach((term) => {
+    const chip = document.createElement('span');
+    chip.className = 'search-history__chip';
+
+    const link = document.createElement('a');
+    link.className = 'search-history__chip-link';
+    link.href = `search.html?q=${encodeURIComponent(term)}`;
+    link.textContent = term;
+    link.addEventListener('click', () => {
+      if (typeof addRecentSearch === 'function') addRecentSearch(term);
+    });
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'search-history__chip-remove';
+    removeBtn.setAttribute('aria-label', `Remove ${term}`);
+    removeBtn.innerHTML =
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+    removeBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (typeof removeRecentSearch === 'function') removeRecentSearch(term);
+      renderRecentSearchesDropdown(resultsBox);
+    });
+
+    chip.appendChild(link);
+    chip.appendChild(removeBtn);
+    chips.appendChild(chip);
+  });
+
+  wrap.appendChild(header);
+  wrap.appendChild(chips);
+  resultsBox.appendChild(wrap);
+  resultsBox.classList.add('is-open');
 }
 
 /**
@@ -406,6 +515,9 @@ function renderSearchDropdown(resultsBox, results, query) {
   seeAll.className = 'navbar__search-seeall';
   seeAll.href = `search.html?q=${encodeURIComponent(query)}`;
   seeAll.textContent = `See all results for "${query}"`;
+  seeAll.addEventListener('click', () => {
+    if (typeof addRecentSearch === 'function') addRecentSearch(query);
+  });
   resultsBox.appendChild(seeAll);
 
   resultsBox.classList.add('is-open');

@@ -1,3 +1,31 @@
+// Helper murni buat nyaring pencarian & ngurutin post community tanpa mutasi array asli.
+function filterAndSortCommunityPosts(posts, { query = '', sort = 'newest' } = {}) {
+  const list = Array.isArray(posts) ? posts.slice() : [];
+  const needle = String(query || '').trim().toLowerCase();
+  const filtered = needle
+    ? list.filter((post) => {
+        const fields = [post?.title, post?.body, post?.display_name];
+        if (Array.isArray(post?.items)) {
+          for (const item of post.items) fields.push(item?.title);
+        }
+        return fields.some((value) => String(value || '').toLowerCase().includes(needle));
+      })
+    : list;
+  const toTime = (value) => {
+    const ts = Date.parse(value || '');
+    return Number.isNaN(ts) ? 0 : ts;
+  };
+  filtered.sort((a, b) => {
+    if (sort === 'popular') {
+      const diff = (Number(b?.like_count) || 0) - (Number(a?.like_count) || 0);
+      if (diff !== 0) return diff;
+    }
+    return toTime(b?.created_at) - toTime(a?.created_at);
+  });
+  return filtered;
+}
+
+if (typeof CinevraCloud !== 'undefined' && typeof document !== 'undefined') {
 CinevraCloud.boot(async () => {
   const api = CinevraCommunity.create({ client: CinevraCloud.client, user: () => CinevraCloud.state().user });
   const user = () => CinevraCloud.state().user;
@@ -6,6 +34,8 @@ CinevraCloud.boot(async () => {
   const empty = document.getElementById('communityEmpty');
   const more = document.getElementById('communityMore');
   const refresh = document.getElementById('communityRefresh');
+  const searchInput = document.getElementById('communitySearch');
+  const sortSelect = document.getElementById('communitySort');
   const heading = document.getElementById('communityHeading');
   const profileHeader = document.getElementById('communityProfileHeader');
   const profileCard = document.getElementById('communityProfileCard');
@@ -14,10 +44,11 @@ CinevraCloud.boot(async () => {
   const profileMeta = document.getElementById('communityProfileMeta');
   const toolbar = document.getElementById('communityToolbar');
   const emptyCompose = document.getElementById('communityEmptyCompose');
+  const emptyClear = document.getElementById('communityEmptyClear');
   const emptyBack = document.getElementById('communityEmptyBack');
   const authorKey = new URLSearchParams(location.search).get('author')?.trim() || '';
   const isProfileMode = Boolean(authorKey);
-  let filter = 'all', posts = [], cursor = null, version = 0, loading = false, profile = null, profileLoaded = false;
+  let filter = 'all', searchQuery = '', sortBy = 'newest', posts = [], cursor = null, version = 0, loading = false, profile = null, profileLoaded = false;
   if (isProfileMode) {
     heading.hidden = true;
     profileHeader.hidden = false;
@@ -184,35 +215,48 @@ CinevraCloud.boot(async () => {
     article.append(actions); return article;
   }
   function render() {
+    const visiblePosts = filterAndSortCommunityPosts(posts, { query: searchQuery, sort: sortBy });
     feed.replaceChildren();
-    for (const post of posts) { try { feed.append(renderPost(post)); } catch { /* Snapshot yang rusak tidak boleh merusak seluruh feed. */ } }
+    for (const post of visiblePosts) { try { feed.append(renderPost(post)); } catch { /* Snapshot yang rusak tidak boleh merusak seluruh feed. */ } }
     const emptyTitle = document.getElementById('communityEmptyTitle');
     const emptyText = document.getElementById('communityEmptyText');
+    if (isProfileMode && !profile) {
+      empty.hidden = false;
+      emptyCompose.hidden = true;
+      emptyBack.hidden = false;
+      if (emptyClear) emptyClear.hidden = true;
+      emptyTitle.textContent = 'Profile not found.';
+      emptyText.textContent = 'This public profile could not be found or has no published posts yet.';
+      return;
+    }
+    // Kalau ada post yang sudah dimuat tapi pencarian/filter bikin hasilnya kosong, kasih info jelas + tombol reset.
+    if (posts.length > 0 && visiblePosts.length === 0) {
+      empty.hidden = false;
+      emptyCompose.hidden = true;
+      emptyBack.hidden = true;
+      if (emptyClear) emptyClear.hidden = false;
+      emptyTitle.textContent = 'No matching posts.';
+      emptyText.textContent = `No loaded posts match "${searchQuery.trim()}". Try another keyword or clear your search.`;
+      return;
+    }
+    if (emptyClear) emptyClear.hidden = true;
     if (isProfileMode) {
-      if (!profile) {
-        empty.hidden = false;
-        emptyCompose.hidden = true;
-        emptyBack.hidden = false;
-        emptyTitle.textContent = 'Profile not found.';
-        emptyText.textContent = 'This public profile could not be found or has no published posts yet.';
+      empty.hidden = visiblePosts.length > 0;
+      emptyCompose.hidden = true;
+      emptyBack.hidden = true;
+      if (filter === 'review') {
+        emptyTitle.textContent = 'No reviews shared yet.';
+        emptyText.textContent = `${profile.display_name} hasn't shared any public reviews yet.`;
+      } else if (filter === 'list') {
+        emptyTitle.textContent = 'No curated lists shared yet.';
+        emptyText.textContent = `${profile.display_name} hasn't shared any curated lists yet.`;
       } else {
-        empty.hidden = posts.length > 0;
-        emptyCompose.hidden = true;
-        emptyBack.hidden = true;
-        if (filter === 'review') {
-          emptyTitle.textContent = 'No reviews shared yet.';
-          emptyText.textContent = `${profile.display_name} hasn't shared any public reviews yet.`;
-        } else if (filter === 'list') {
-          emptyTitle.textContent = 'No curated lists shared yet.';
-          emptyText.textContent = `${profile.display_name} hasn't shared any curated lists yet.`;
-        } else {
-          emptyTitle.textContent = 'No public posts yet.';
-          emptyText.textContent = `${profile.display_name} hasn't shared any public posts yet.`;
-        }
+        emptyTitle.textContent = 'No public posts yet.';
+        emptyText.textContent = `${profile.display_name} hasn't shared any public posts yet.`;
       }
       return;
     }
-    empty.hidden = posts.length > 0;
+    empty.hidden = visiblePosts.length > 0;
     emptyCompose.hidden = false;
     emptyBack.hidden = true;
     emptyTitle.textContent = filter === 'mine' ? 'Your voice, your collection.' : 'Every conversation starts somewhere.';
@@ -254,6 +298,13 @@ CinevraCloud.boot(async () => {
     filter = el.dataset.feed; document.querySelectorAll('[data-feed]').forEach(btn => btn.setAttribute('aria-pressed', String(btn === el))); load();
   }));
   refresh.addEventListener('click', () => load(false, { refreshProfile: true })); more.addEventListener('click', () => { if (!loading) load(true); });
+  if (searchInput) searchInput.addEventListener('input', () => { searchQuery = searchInput.value; if (!loading) render(); });
+  if (sortSelect) sortSelect.addEventListener('change', () => { sortBy = sortSelect.value; if (!loading) render(); });
+  if (emptyClear) emptyClear.addEventListener('click', () => {
+    searchQuery = '';
+    if (searchInput) { searchInput.value = ''; searchInput.focus(); }
+    render();
+  });
   document.getElementById('communitySignIn').hidden = Boolean(user());
   const composer = document.getElementById('communityComposer');
   const form = document.getElementById('communityForm');
@@ -362,3 +413,4 @@ CinevraCloud.boot(async () => {
   });
   await load();
 });
+}

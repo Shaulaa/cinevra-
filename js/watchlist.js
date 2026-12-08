@@ -34,6 +34,7 @@ CinevraCloud.boot( () => {
   bindControls();
   bindListActions();
   bindShareButton();
+  bindPickFromListButton();
 
   // muat hitung mundur upcoming di background biar render awal tetap instan
   loadComingUpSection();
@@ -605,6 +606,8 @@ function renderWatchlistPage() {
   const emptyState = document.getElementById('emptyState');
   const clearAllBtn = document.getElementById('watchlistClearAllBtn');
   clearAllBtn.disabled = filtered.length === 0;
+  const pickFromListBtn = document.getElementById('pickFromListBtn');
+  if (pickFromListBtn) pickFromListBtn.disabled = filtered.length === 0;
 
   grid.innerHTML = '';
 
@@ -908,4 +911,278 @@ function renderWatchlistCard(item, options = {}) {
   });
 
   return card;
+}
+
+/* =========================================================
+   ROULETTE: "Pick one for me" dari daftar yang sedang tampil
+   ========================================================= */
+
+/**
+ * Ambil key unik item untuk tracking roulette tanpa tergantung library.js
+ * supaya helper tetap bisa dites secara mandiri.
+ */
+function getRouletteItemKey(item) {
+  return `${item.type}:${item.id}`;
+}
+
+/**
+ * Tentukan pool kandidat roulette dari item yang lagi tampil.
+ * Di watchlist utama, item yang belum ditonton diutamakan selama minimal
+ * ada satu; kalau semua sudah ditonton (atau lagi buka custom list),
+ * pakai seluruh item yang terlihat.
+ * @param {Array} visibleItems
+ * @param {Object} [options]
+ * @param {boolean} [options.isMainWatchlist=false]
+ * @returns {{ pool: Array, unwatchedOnly: boolean }}
+ */
+function getRoulettePool(visibleItems, { isMainWatchlist = false } = {}) {
+  const items = Array.isArray(visibleItems) ? visibleItems : [];
+  if (isMainWatchlist) {
+    const unwatched = items.filter((item) => !item.watched);
+    if (unwatched.length > 0) {
+      return { pool: unwatched, unwatchedOnly: true };
+    }
+  }
+  return { pool: items.slice(), unwatchedOnly: false };
+}
+
+/**
+ * Pilih satu judul secara acak dari pool tanpa mengulang item yang key-nya
+ * sudah ada di seenKeys. Kalau seluruh pool sudah pernah keluar, seenKeys
+ * di-reset dan memilih ulang dari seluruh pool (menghindari pilihan persis
+ * sebelumnya kalau pool berisi lebih dari 1 item).
+ * @param {Array} pool
+ * @param {Set<string>} [seenKeys]
+ * @param {Function} [randomFn=Math.random]
+ * @returns {Object|null}
+ */
+function pickRouletteItem(pool, seenKeys, randomFn = Math.random) {
+  if (!Array.isArray(pool) || pool.length === 0) return null;
+
+  const isSet = seenKeys instanceof Set;
+  const trackedSet = isSet
+    ? seenKeys
+    : new Set(Array.isArray(seenKeys) ? seenKeys : []);
+
+  let candidates = pool.filter((item) => !trackedSet.has(getRouletteItemKey(item)));
+
+  if (candidates.length === 0) {
+    // cari pilihan terakhir yang ada di pool sebelum putaran di-reset
+    const poolKeys = new Set(pool.map(getRouletteItemKey));
+    let lastKey = null;
+    for (const key of trackedSet) {
+      if (poolKeys.has(key)) lastKey = key;
+    }
+
+    if (isSet) trackedSet.clear();
+
+    if (pool.length > 1 && lastKey) {
+      const withoutLast = pool.filter((item) => getRouletteItemKey(item) !== lastKey);
+      candidates = withoutLast.length > 0 ? withoutLast : pool;
+    } else {
+      candidates = pool;
+    }
+  }
+
+  const raw = typeof randomFn === 'function' ? randomFn() : Math.random();
+  const safeRandom = Number.isFinite(raw) ? Math.min(Math.max(raw, 0), 0.9999999999999999) : 0;
+  const chosen = candidates[Math.floor(safeRandom * candidates.length)];
+
+  if (isSet && chosen) {
+    trackedSet.add(getRouletteItemKey(chosen));
+  }
+
+  return chosen || null;
+}
+
+/**
+ * Hubungkan tombol "Pick one for me" di header daftar.
+ */
+function bindPickFromListButton() {
+  const pickBtn = document.getElementById('pickFromListBtn');
+  if (!pickBtn) return;
+
+  pickBtn.addEventListener('click', () => {
+    const isMainWatchlist = isDefaultList();
+    const visible = getFilteredItems(getActiveItems());
+    const { pool, unwatchedOnly } = getRoulettePool(visible, { isMainWatchlist });
+    if (pool.length === 0) return;
+
+    const customList = isMainWatchlist ? null : getCustomList(activeListId);
+    const listName = customList ? customList.name : 'Watchlist';
+    openRouletteDialog({ pool, unwatchedOnly, listName, isMainWatchlist });
+  });
+}
+
+function readRoulettePersonalNote(item) {
+  if (typeof getPersonalRecord === 'function') {
+    const record = getPersonalRecord(item.type, item.id);
+    if (record && typeof record.note === 'string' && record.note.trim()) {
+      return record.note.trim();
+    }
+  }
+  return '';
+}
+
+/**
+ * Buka dialog roulette untuk memilih judul acak dari daftar aktif.
+ */
+function openRouletteDialog({ pool, unwatchedOnly, listName, isMainWatchlist }) {
+  if (document.querySelector('.dialog--roulette')) return; // cegah dialog dobel
+
+  const seenKeys = new Set();
+  const dialog = createDialog('dialog--small dialog--roulette');
+
+  const body = document.createElement('div');
+  body.className = 'dialog__body';
+
+  const countLabel = `${pool.length} ${pool.length === 1 ? 'title' : 'titles'}`;
+  const subtitleText = unwatchedOnly
+    ? `Picked from ${pool.length} unwatched ${pool.length === 1 ? 'title' : 'titles'}`
+    : `Picked from ${countLabel}`;
+  body.appendChild(buildDialogHeader(`Pick from ${listName}`, subtitleText));
+
+  const cardSlot = document.createElement('div');
+  cardSlot.className = 'roulette-stage';
+  cardSlot.setAttribute('aria-live', 'polite');
+  body.appendChild(cardSlot);
+
+  const footer = document.createElement('div');
+  footer.className = 'dialog__footer roulette-footer';
+
+  const spinBtn = document.createElement('button');
+  spinBtn.type = 'button';
+  spinBtn.className = 'btn btn--outline';
+  spinBtn.disabled = pool.length <= 1;
+  spinBtn.innerHTML =
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>';
+  spinBtn.appendChild(document.createTextNode('Spin again'));
+
+  const detailLink = document.createElement('a');
+  detailLink.className = 'btn btn--primary';
+  detailLink.textContent = 'View details';
+
+  footer.append(spinBtn, detailLink);
+  body.appendChild(footer);
+
+  function renderPick(item, animate) {
+    if (!item) return;
+
+    const safeType = item.type === 'tv' ? 'tv' : 'movie';
+    const detailUrl = `detail.html?id=${encodeURIComponent(item.id)}&type=${safeType}`;
+    detailLink.href = detailUrl;
+
+    cardSlot.textContent = '';
+
+    const card = document.createElement('div');
+    card.className = `roulette-card${animate ? ' is-spinning' : ''}`;
+
+    const posterLink = document.createElement('a');
+    posterLink.className = 'roulette-card__poster';
+    posterLink.href = detailUrl;
+    posterLink.setAttribute('aria-label', `${item.title || 'Title'}, view details`);
+
+    const posterUrl = item.posterPath ? getImageUrl(item.posterPath, 'posterSmall') : null;
+    if (posterUrl) {
+      const img = document.createElement('img');
+      img.src = posterUrl;
+      img.alt = '';
+      img.decoding = 'async';
+      attachImageFallback(img);
+      posterLink.appendChild(img);
+    } else {
+      const noPoster = document.createElement('div');
+      noPoster.className = 'roulette-card__no-poster';
+      noPoster.textContent = item.title || 'No poster';
+      posterLink.appendChild(noPoster);
+    }
+
+    const info = document.createElement('div');
+    info.className = 'roulette-card__info';
+
+    const title = document.createElement('h3');
+    title.className = 'roulette-card__title';
+    title.textContent = item.title || 'Untitled';
+    info.appendChild(title);
+
+    const meta = document.createElement('div');
+    meta.className = 'roulette-card__meta';
+
+    const typePill = document.createElement('span');
+    typePill.className = 'roulette-card__type';
+    typePill.textContent = safeType === 'tv' ? 'TV Show' : 'Movie';
+    meta.appendChild(typePill);
+
+    if (item.year && item.year !== '-') {
+      const year = document.createElement('span');
+      year.className = 'roulette-card__year';
+      year.textContent = String(item.year);
+      meta.appendChild(year);
+    }
+
+    if (typeof item.rating === 'number' && item.rating > 0) {
+      const formatted = typeof formatRating === 'function' ? formatRating(item.rating) : item.rating.toFixed(1);
+      const rating = document.createElement('span');
+      rating.className = 'roulette-card__rating';
+      rating.setAttribute('aria-label', `Rated ${formatted} out of 10`);
+      rating.textContent = `\u2605 ${formatted}`;
+      meta.appendChild(rating);
+    }
+
+    info.appendChild(meta);
+
+    // tampilkan sinopsis kalau ada, atau catatan pribadi / ringkasan metadata lokal
+    const overviewText = typeof item.overview === 'string' ? item.overview.trim() : '';
+    const noteText = !overviewText ? readRoulettePersonalNote(item) : '';
+
+    if (overviewText) {
+      const overview = document.createElement('p');
+      overview.className = 'roulette-card__overview';
+      overview.textContent = overviewText;
+      info.appendChild(overview);
+    } else if (noteText) {
+      const note = document.createElement('p');
+      note.className = 'roulette-card__overview';
+      note.textContent = noteText;
+      info.appendChild(note);
+    }
+
+    const extraMetaParts = [];
+    if (isMainWatchlist) {
+      extraMetaParts.push(item.watched ? 'Watched' : 'Not watched yet');
+    }
+    const personalRating = readPersonalRating(item);
+    if (personalRating) {
+      extraMetaParts.push(`Your rating: ${personalRating}/10`);
+    }
+    const cachedRuntime = getCachedRuntime(item);
+    if (cachedRuntime) {
+      extraMetaParts.push(`${cachedRuntime} min`);
+    }
+    if (extraMetaParts.length === 0 && !overviewText && !noteText) {
+      extraMetaParts.push(`Saved in ${listName}`);
+    }
+
+    if (extraMetaParts.length > 0) {
+      const submeta = document.createElement('p');
+      submeta.className = 'roulette-card__submeta';
+      submeta.textContent = extraMetaParts.join(' \u00b7 ');
+      info.appendChild(submeta);
+    }
+
+    card.append(posterLink, info);
+    cardSlot.appendChild(card);
+  }
+
+  spinBtn.addEventListener('click', () => {
+    const next = pickRouletteItem(pool, seenKeys);
+    renderPick(next, true);
+    spinBtn.focus();
+  });
+
+  renderPick(pickRouletteItem(pool, seenKeys), false);
+
+  dialog.appendChild(body);
+  dialog.appendChild(buildDialogCloseButton(dialog));
+  dialog.showModal();
 }

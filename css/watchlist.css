@@ -625,3 +625,172 @@
 .watchlist-empty {
   padding: 100px 20px;
 }
+
+/* cegah tombol header/dialog yang disabled ikut loncat saat di-hover */
+.watchlist-head__actions .btn:disabled:hover,
+.roulette-footer .btn:disabled:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+/* ---------- ROULETTE DIALOG ("Pick one for me") ---------- */
+.dialog--roulette {
+  width: min(92vw, 460px);
+}
+
+.roulette-card {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: linear-gradient(145deg, rgba(227, 179, 65, 0.07), rgba(24, 24, 29, 0.92));
+}
+
+.roulette-card.is-spinning {
+  animation: rouletteReveal 220ms ease-out;
+}
+
+@keyframes rouletteReveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.roulette-card__poster {
+  display: block;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  transition: transform var(--transition);
+}
+
+.roulette-card__poster:hover {
+  transform: translateY(-2px);
+}
+
+.roulette-card__poster:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+.roulette-card__poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.roulette-card__no-poster {
+  width: 100%;
+  height: 100%;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 13px;
+  color: var(--text-muted);
+  background: var(--bg);
+}
+
+.roulette-card__info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.roulette-card__title {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.roulette-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.roulette-card__type {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(24, 24, 29, 0.9);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+.roulette-card__rating {
+  font-weight: 600;
+  color: var(--accent-gold);
+}
+
+.roulette-card__overview {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.roulette-card__submeta {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.roulette-footer {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 480px) {
+  .dialog--roulette .dialog__body {
+    padding: 20px;
+    gap: 16px;
+  }
+
+  .roulette-card {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+
+  .roulette-card__poster {
+    width: 132px;
+  }
+
+  .roulette-card__meta {
+    justify-content: center;
+  }
+
+  .roulette-footer {
+    flex-direction: column-reverse;
+  }
+
+  .roulette-footer .btn {
+    width: 100%;
+  }
+}
