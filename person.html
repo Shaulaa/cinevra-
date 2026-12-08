@@ -134,16 +134,48 @@
       <section class="filmography-section">
         <h2 class="section__title">Known For</h2>
 
-        <div class="filmography-tabs">
-          <button class="filmography-tab is-active" data-filter="all" type="button">All</button>
-          <button class="filmography-tab" data-filter="movie" type="button">Movies</button>
-          <button class="filmography-tab" data-filter="tv" type="button">TV Shows</button>
+        <div class="filmography-progress" id="filmographyProgress" hidden>
+          <div class="filmography-progress__head">
+            <span class="filmography-progress__label">Filmography Progress</span>
+            <span class="filmography-progress__counter" id="filmographyProgressText">Watched 0 of 0 titles · 0%</span>
+          </div>
+          <div
+            class="filmography-progress__bar"
+            id="filmographyProgressBar"
+            role="progressbar"
+            aria-label="Filmography watched progress"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+          >
+            <div class="filmography-progress__bar-fill" id="filmographyProgressFill"></div>
+          </div>
+        </div>
+
+        <div class="filmography-controls">
+          <div class="filmography-tabs">
+            <button class="filmography-tab is-active" data-filter="all" type="button">All</button>
+            <button class="filmography-tab" data-filter="movie" type="button">Movies</button>
+            <button class="filmography-tab" data-filter="tv" type="button">TV Shows</button>
+          </div>
+
+          <button
+            class="filmography-unwatched-btn"
+            id="unwatchedOnlyBtn"
+            type="button"
+            aria-pressed="false"
+          >
+            <svg class="filmography-unwatched-btn__icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <span>Unwatched only</span>
+          </button>
         </div>
 
         <div class="card-grid" id="filmographyGrid"></div>
 
         <div class="state-block" id="filmographyEmpty" style="display:none;">
-          <p class="state-block__desc">No filmography data for this category yet.</p>
+          <p class="state-block__desc" id="filmographyEmptyText">No filmography data for this category yet.</p>
         </div>
       </section>
 
@@ -186,6 +218,7 @@
   <script src="js/storage.js"></script>
   <script src="js/surprise.js"></script>
   <script src="js/main.js"></script>
+  <script src="js/personal.js"></script>
   <script src="js/person.js"></script>
   <script src="js/pwa.js"></script>
 </body>

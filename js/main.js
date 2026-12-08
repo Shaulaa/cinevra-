@@ -213,6 +213,67 @@ function initSearchShortcut() {
 }
 
 /**
+ * Pasang kontrol pilihan bahasa konten TMDB (EN / ID) di footer supaya
+ * muncul rapi di semua halaman tanpa bikin navbar jadi sesak.
+ */
+function initLanguageToggle() {
+  const footerLinks = document.querySelector('.site-footer__links');
+  if (!footerLinks || footerLinks.querySelector('.lang-toggle')) return;
+
+  const activeLang = typeof getPreferredLanguage === 'function' ? getPreferredLanguage() : 'en-US';
+
+  const group = document.createElement('div');
+  group.className = 'lang-toggle';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Content language');
+
+  const languages = [
+    { code: 'en-US', shortLabel: 'EN', fullName: 'English' },
+    { code: 'id-ID', shortLabel: 'ID', fullName: 'Indonesian' },
+  ];
+
+  languages.forEach(({ code, shortLabel, fullName }) => {
+    const btn = document.createElement('button');
+    const isActive = activeLang === code;
+    btn.type = 'button';
+    btn.className = `lang-toggle__btn${isActive ? ' is-active' : ''}`;
+    btn.textContent = shortLabel;
+    btn.setAttribute('data-lang', code);
+    btn.setAttribute('aria-pressed', String(isActive));
+    btn.setAttribute('aria-label', `Content language: ${fullName}`);
+    btn.title = `${fullName} content`;
+
+    btn.addEventListener('click', () => {
+      const currentLang = typeof getPreferredLanguage === 'function' ? getPreferredLanguage() : 'en-US';
+      if (currentLang === code) return;
+
+      if (typeof setPreferredLanguage === 'function') {
+        const saved = setPreferredLanguage(code);
+        if (!saved) return;
+      }
+
+      group.querySelectorAll('.lang-toggle__btn').forEach((itemBtn) => {
+        const selected = itemBtn === btn;
+        itemBtn.classList.toggle('is-active', selected);
+        itemBtn.setAttribute('aria-pressed', String(selected));
+      });
+
+      if (typeof showToast === 'function') {
+        showToast(`Content language set to ${fullName}`);
+      }
+
+      if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+        window.location.reload();
+      }
+    });
+
+    group.appendChild(btn);
+  });
+
+  footerLinks.appendChild(group);
+}
+
+/**
  * Menandai link navbar yang sesuai dengan halaman saat ini
  * dengan class "is-active" (dibaca dari nama file di URL).
  */
@@ -1502,6 +1563,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initNavbarSearch();
   initMobileSearchToggle();
   initSearchShortcut();
+  initLanguageToggle();
   initScrollReveal();
   initScrollTopButton();
   initNavbarAutoHide();

@@ -768,8 +768,26 @@
 .episode-list { display: grid; gap: 8px; max-height: 420px; overflow-y: auto; margin-top: 16px; }
 .episode-row { display: flex; gap: 12px; align-items: center; padding: 12px; background: var(--bg); border-radius: var(--radius-sm); cursor: pointer; overflow-wrap: anywhere; }
 .episode-row input { flex-shrink: 0; width: 20px; height: 20px; accent-color: var(--accent-gold); }
+.episode-row input:disabled { opacity: 0.6; cursor: not-allowed; }
+/* Bar aksi cepat per season (Up Next + tandai satu season sekaligus) */
+#episodeSection:has(.episode-tracker__season-bar:not([hidden])) #episodeSeasonToggle { display: none; }
+.episode-tracker__season-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 16px; padding: 12px 14px; background: var(--bg-elevated); border: 1px solid var(--border-soft); border-radius: var(--radius-md); }
+.episode-tracker__season-bar[hidden] { display: none; }
+.episode-tracker__upnext { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; flex: 1 1 280px; }
+.episode-tracker__upnext-text { display: inline-flex; align-items: center; min-width: 0; padding: 5px 12px; border-radius: 999px; background: rgba(227, 179, 65, 0.1); border: 1px solid rgba(227, 179, 65, 0.28); color: var(--accent-gold-soft); font-size: 13px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.episode-tracker__upnext-text--complete { background: rgba(227, 179, 65, 0.16); border-color: var(--accent-gold); color: var(--accent-gold-soft); }
+.episode-tracker__upnext-btn, .episode-tracker__season-toggle { padding: 7px 14px; font-size: 13px; white-space: nowrap; }
+.episode-tracker__upnext-btn[hidden] { display: none; }
+.episode-tracker__season-actions { display: flex; align-items: center; flex-shrink: 0; }
 .personal-panel :focus-visible { outline: 2px solid var(--accent-gold); outline-offset: 3px; }
-@media (max-width: 640px) { .personal-panel { padding: 16px; } .personal-form { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .personal-panel { padding: 16px; }
+  .personal-form { grid-template-columns: 1fr; }
+  .episode-tracker__season-bar { flex-direction: column; align-items: stretch; padding: 12px; }
+  .episode-tracker__upnext { flex: 1 1 auto; flex-direction: column; align-items: stretch; }
+  .episode-tracker__upnext-text { border-radius: var(--radius-sm); }
+  .episode-tracker__season-actions, .episode-tracker__upnext-btn, .episode-tracker__season-toggle { width: 100%; }
+}
 
 /* ---------- MOVIE COLLECTION / FRANCHISE ---------- */
 .detail-collection {

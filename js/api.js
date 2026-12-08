@@ -54,8 +54,9 @@ const IMAGE_SIZES = {
 async function tmdbFetch(endpoint, params = {}, signal) {
   // susun query non-auth dulu supaya key cache tetap konsisten baik lewat proxy
   // maupun langsung ke TMDB, tanpa pernah nyimpen api_key di sessionStorage
+  const activeLang = params.language || (typeof getPreferredLanguage === 'function' ? getPreferredLanguage() : 'en-US');
   const queryUrl = new URL('http://localhost');
-  queryUrl.searchParams.set('language', 'en-US');
+  queryUrl.searchParams.set('language', activeLang);
 
   // tambahkan semua parameter tambahan ke query string
   Object.entries(params).forEach(([key, value]) => {
@@ -230,8 +231,43 @@ function fetchMoviesByFilter({ page = 1, genreId = '', year = '', sortBy = 'popu
   return tmdbFetch('/discover/movie', params, signal);
 }
 
+/**
+ * Ambil detail movie/TV sesuai bahasa pilihan user. Kalau bahasa bukan en-US
+ * dan sinopsis (overview) dari TMDB kosong, fallback ambil versi en-US buat
+ * ngisi overview dan tagline yang kosong supaya halaman detail tetap informatif.
+ */
+async function fetchDetailsWithEnglishFallback(endpoint) {
+  const activeLang = typeof getPreferredLanguage === 'function' ? getPreferredLanguage() : 'en-US';
+  const details = await tmdbFetch(endpoint);
+
+  const missingOverview = !details || typeof details.overview !== 'string' || !details.overview.trim();
+  if (activeLang !== 'en-US' && details && missingOverview) {
+    try {
+      const fallback = await tmdbFetch(endpoint, { language: 'en-US' });
+      if (fallback) {
+        const merged = { ...details };
+        if (typeof fallback.overview === 'string' && fallback.overview.trim()) {
+          merged.overview = fallback.overview;
+        }
+        if (
+          (!merged.tagline || !String(merged.tagline).trim()) &&
+          typeof fallback.tagline === 'string' &&
+          fallback.tagline.trim()
+        ) {
+          merged.tagline = fallback.tagline;
+        }
+        return merged;
+      }
+    } catch (error) {
+      // fallback bahasa Inggris gagal, diam-diam tetap pakai data awal biar gak bikin halaman error
+    }
+  }
+
+  return details;
+}
+
 function fetchMovieDetails(id) {
-  return tmdbFetch(`/movie/${id}`);
+  return fetchDetailsWithEnglishFallback(`/movie/${id}`);
 }
 
 /**
@@ -345,7 +381,7 @@ function fetchStreamingProviders(type, region) {
 }
 
 function fetchTVDetails(id) {
-  return tmdbFetch(`/tv/${id}`);
+  return fetchDetailsWithEnglishFallback(`/tv/${id}`);
 }
 
 function fetchTVSeason(id, season) {

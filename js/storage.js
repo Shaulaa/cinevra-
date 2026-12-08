@@ -12,6 +12,8 @@ const LISTS_STORAGE_KEY = 'cinevra_lists';
 const LIST_NAME_MAX_LENGTH = 40;
 const LISTS_MAX = 20;
 const WATCH_REGION_STORAGE_KEY = 'cinevra_watch_region';
+const CONTENT_LANGUAGE_STORAGE_KEY = 'cinevra_content_language';
+const SUPPORTED_CONTENT_LANGUAGES = ['en-US', 'id-ID'];
 
 /* =========================================================
    WATCHLIST (localStorage)
@@ -428,4 +430,56 @@ function setPreferredWatchRegion(code) {
   } catch (error) {
     return '';
   }
+}
+
+/* =========================================================
+   BAHASA KONTEN TMDB (localStorage)
+   Menyimpan pilihan bahasa konten ('en-US' atau 'id-ID') untuk
+   request TMDB API. Saat bahasa diubah, cache sessionStorage
+   (cinevra_cache:*) dibersihkan supaya data terlokalisasi baru
+   langsung diambil tanpa ketahan cache lama.
+   ========================================================= */
+
+function getPreferredLanguage() {
+  try {
+    const raw = localStorage.getItem(CONTENT_LANGUAGE_STORAGE_KEY);
+    return raw === 'id-ID' ? 'id-ID' : 'en-US';
+  } catch (error) {
+    return 'en-US';
+  }
+}
+
+/**
+ * Simpan preferensi bahasa konten TMDB dan bersihkan cache API di sessionStorage.
+ * Nilai di luar SUPPORTED_CONTENT_LANGUAGES ditolak tanpa mengubah storage.
+ * @param {string} lang - 'en-US' atau 'id-ID'
+ * @returns {string|null} kode bahasa yang tersimpan, atau null kalau invalid/gagal
+ */
+function setPreferredLanguage(lang) {
+  if (typeof lang !== 'string' || !SUPPORTED_CONTENT_LANGUAGES.includes(lang)) {
+    return null;
+  }
+
+  try {
+    localStorage.setItem(CONTENT_LANGUAGE_STORAGE_KEY, lang);
+  } catch (error) {
+    return null;
+  }
+
+  if (typeof sessionStorage !== 'undefined' && sessionStorage && typeof sessionStorage.key === 'function') {
+    try {
+      const keysToRemove = [];
+      for (let i = 0; i < sessionStorage.length; i += 1) {
+        const key = sessionStorage.key(i);
+        if (typeof key === 'string' && key.startsWith('cinevra_cache:')) {
+          keysToRemove.push(key);
+        }
+      }
+      keysToRemove.forEach((key) => sessionStorage.removeItem(key));
+    } catch (error) {
+      // sessionStorage gak tersedia atau akses ditolak, lanjut aja
+    }
+  }
+
+  return lang;
 }
