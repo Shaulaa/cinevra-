@@ -355,6 +355,28 @@ function testFooterLanguageToggle() {
   assert.equal(context.getPreferredLanguage(), 'en-US');
   assert.equal(toasts.at(-1), 'Content language set to English');
   assert.equal(reloadCount, 2);
+
+  // 4. Test UI translation engine (EN tidak mengubah teks, ID menerjemahkan UI & placeholder tanpa mengubah judul film)
+  assert.equal(context.translateUiText('Home', 'en-US'), 'Home');
+  assert.equal(context.translateUiText('Home', 'id-ID'), 'Beranda');
+  assert.equal(context.translateUiText('Trending Movies', 'id-ID'), 'Film Sedang Tren');
+  assert.equal(context.translateUiText(' Add to List', 'id-ID'), ' Tambah ke Daftar');
+  assert.equal(context.translateUiText('\n          Watch Trailer\n        ', 'id-ID'), '\n          Tonton Trailer\n        ');
+  assert.equal(context.translateUiText('Interstellar', 'id-ID'), 'Interstellar');
+
+  const bodyRoot = {
+    nodeType: 1,
+    tagName: 'BODY',
+    childNodes: [
+      { nodeType: 1, tagName: 'A', childNodes: [{ nodeType: 3, nodeValue: 'Movies' }] },
+      { nodeType: 1, tagName: 'INPUT', placeholder: 'Search movies, actors, genres...', childNodes: [] },
+      { nodeType: 1, tagName: 'H3', childNodes: [{ nodeType: 3, nodeValue: 'Inception' }] },
+    ],
+  };
+  context.translateSubtreeToId(bodyRoot);
+  assert.equal(bodyRoot.childNodes[0].childNodes[0].nodeValue, 'Film');
+  assert.equal(bodyRoot.childNodes[1].placeholder, 'Cari film, aktor, genre...');
+  assert.equal(bodyRoot.childNodes[2].childNodes[0].nodeValue, 'Inception');
 }
 
 (async () => {

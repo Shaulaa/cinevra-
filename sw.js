@@ -9,7 +9,7 @@
    - Supabase (*.supabase.co) & request non-GET: JANGAN pernah di-cache
    ========================================================= */
 
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 const SHELL_CACHE = `cinevra-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `cinevra-runtime-${CACHE_VERSION}`;
 const IMAGE_CACHE = `cinevra-tmdb-img-${CACHE_VERSION}`;
@@ -137,22 +137,28 @@ async function handleTmdbImage(request) {
 
 async function handleStaticAsset(request) {
   const runtime = await caches.open(RUNTIME_CACHE);
-  const cached =
-    (await caches.match(request)) ||
-    (await caches.match(request, { ignoreSearch: true }));
+  const url = new URL(request.url);
+  const isVersioned = url.searchParams.has('v');
 
-  const networkPromise = fetch(request)
-    .then((response) => {
-      if (response && response.ok) {
-        runtime.put(request, response.clone()).catch(() => {});
-      }
-      return response;
-    })
-    .catch(() => null);
+  // Aset ber-hash (?v=...) di Vercel bersifat immutable: cache-first dengan exact match.
+  // Tanpa ?v= (mis. dev lokal): network-first supaya perubahan kode langsung tampil.
+  if (isVersioned) {
+    const exactCached = await caches.match(request);
+    if (exactCached) return exactCached;
+  }
 
-  if (cached) return cached;
-  const fresh = await networkPromise;
-  return fresh || new Response('', { status: 504 });
+  try {
+    const fresh = await fetch(request);
+    if (fresh && fresh.ok) {
+      runtime.put(request, fresh.clone()).catch(() => {});
+    }
+    return fresh;
+  } catch {
+    const fallback =
+      (await caches.match(request)) ||
+      (await caches.match(request, { ignoreSearch: true }));
+    return fallback || new Response('', { status: 504 });
+  }
 }
 
 self.addEventListener('fetch', (event) => {

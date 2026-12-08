@@ -1252,7 +1252,10 @@ function closeInlineTrailer() {
 
   section.style.display = 'none';
   if (wrap) wrap.innerHTML = ''; // hentikan video begitu ditutup
-  if (btnText && btnText.textContent === 'Hide Trailer') btnText.textContent = 'Watch Trailer';
+  if (btnText && (btnText.textContent === 'Hide Trailer' || btnText.textContent === 'Sembunyikan Trailer')) {
+    const isId = typeof getPreferredLanguage === 'function' && getPreferredLanguage() === 'id-ID';
+    btnText.textContent = isId ? 'Tonton Trailer' : 'Watch Trailer';
+  }
 }
 
 /* =========================================================

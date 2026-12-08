@@ -278,6 +278,348 @@ function initLanguageToggle() {
   footerLinks.appendChild(group);
 }
 
+// Kamus terjemahan UI Bahasa Inggris -> Bahasa Indonesia (exact match supaya
+// judul film, nama aktor, dan catatan pribadi user tidak pernah ikut terubah).
+const UI_TRANSLATIONS_ID = {
+  // Navigasi & global
+  'Skip to main content': 'Lompati ke konten utama',
+  'Home': 'Beranda',
+  'Movies': 'Film',
+  'TV Shows': 'Serial TV',
+  'Lists': 'Daftar',
+  'My Space': 'Ruangku',
+  'Community': 'Komunitas',
+  'My account': 'Akun Saya',
+  'Sign in': 'Masuk',
+  'Sign out': 'Keluar',
+  'Surprise Me': 'Kejutkan Aku',
+  'Surprise me': 'Kejutkan aku',
+  'Search movies, actors, genres...': 'Cari film, aktor, genre...',
+  'Recent searches': 'Pencarian terakhir',
+  'Clear history': 'Hapus riwayat',
+  'Clear': 'Hapus',
+  'Clear all': 'Hapus semua',
+  'Back': 'Kembali',
+  'Close': 'Tutup',
+  'Cancel': 'Batal',
+  'Save': 'Simpan',
+  'Done': 'Selesai',
+  'Reset': 'Atur Ulang',
+  'Refresh': 'Muat Ulang',
+  'Retry': 'Coba Lagi',
+  'Try again': 'Coba lagi',
+  'See all': 'Lihat semua',
+  'Load More': 'Muat Lebih Banyak',
+  'Load more entries': 'Muat entri lainnya',
+  'Auto-load on scroll': 'Muat otomatis saat scroll',
+  'Privacy Policy': 'Kebijakan Privasi',
+  'Terms of Service': 'Ketentuan Layanan',
+  'Movie data by TMDB': 'Data film oleh TMDB',
+  'Install Cinevra for faster access & offline lists': 'Install Cinevra untuk akses lebih cepat & daftar offline',
+  'Install': 'Install',
+
+  // Beranda (Home)
+  'Trending Now': 'Sedang Tren',
+  'Loading trending movies...': 'Memuat film yang sedang tren...',
+  'Fetching data from TMDB...': 'Mengambil data dari TMDB...',
+  'Loading...': 'Memuat...',
+  'Watch Trailer': 'Tonton Trailer',
+  'Hide Trailer': 'Sembunyikan Trailer',
+  'No Trailer': 'Tidak Ada Trailer',
+  'Add to Watchlist': 'Tambah ke Watchlist',
+  'In Watchlist': 'Di Watchlist',
+  'Watchlist': 'Watchlist',
+  'Continue Your Watchlist': 'Lanjutkan Watchlist Kamu',
+  'Continue Watching TV': 'Lanjut Nonton Serial TV',
+  'Coming Up from Your Watchlist': 'Segera Tayang dari Watchlist',
+  'Recently Viewed': 'Baru Dilihat',
+  'Trending Movies': 'Film Sedang Tren',
+  'Trending TV Shows': 'Serial TV Sedang Tren',
+  'Popular Movies': 'Film Populer',
+  'Popular TV Shows': 'Serial TV Populer',
+  'Top Rated Movies': 'Film Rating Tertinggi',
+  'Now Playing in Theaters': 'Sedang Tayang di Bioskop',
+  'Upcoming Movies': 'Film Akan Datang',
+  'Browse by Genre': 'Jelajahi berdasarkan Genre',
+
+  // Katalog Movies & TV Shows
+  'All Movies': 'Semua Film',
+  'TV shows': 'Serial TV',
+  'Explore thousands of movies from around the world, from current hits to timeless classics': 'Jelajahi ribuan film dari seluruh dunia, dari rilisan terbaru hingga klasik sepanjang masa',
+  'Explore TV shows from around the world, from drama to animation': 'Jelajahi serial TV dari seluruh dunia, dari drama hingga animasi',
+  'Movies everyone is watching this week': 'Film yang sedang ramai ditonton minggu ini',
+  'Movies currently showing in theaters': 'Film yang sedang tayang di bioskop',
+  'TV shows everyone is watching this week': 'Serial TV yang sedang ramai ditonton minggu ini',
+  'All countries': 'Semua negara',
+  'All platforms': 'Semua platform',
+  'All Genres': 'Semua Genre',
+  'Genres': 'Genre',
+  'All Years': 'Semua Tahun',
+  'All years': 'Semua tahun',
+  'Most Popular': 'Paling Populer',
+  'Highest Rated': 'Rating Tertinggi',
+  'Newest': 'Terbaru',
+  'Sort by: Popularity': 'Urutkan: Popularitas',
+  'Sort by: Rating': 'Urutkan: Rating',
+  'Sort by: Newest': 'Urutkan: Terbaru',
+  'Sort by: Oldest': 'Urutkan: Terlama',
+  'Sort: Custom / Recently added': 'Urutkan: Kustom / Baru ditambahkan',
+  'Sort: Highest rated': 'Urutkan: Rating tertinggi',
+  'Sort: Newest year': 'Urutkan: Tahun terbaru',
+  'Sort: Title A-Z': 'Urutkan: Judul A-Z',
+  'Sort: Title Z-A': 'Urutkan: Judul Z-A',
+  'Status: All': 'Status: Semua',
+  'Not watched yet': 'Belum ditonton',
+  'No movies found': 'Film tidak ditemukan',
+  'No TV shows found': 'Serial TV tidak ditemukan',
+  'No results': 'Tidak ada hasil',
+  'No lists yet': 'Belum ada daftar',
+  'Your watchlist is empty': 'Watchlist kamu masih kosong',
+  'Your diary starts with a film': 'Diary nontonmu dimulai dari satu film',
+  'Data not found': 'Data tidak ditemukan',
+  'About': 'Tentang',
+  'Compare & Watch Together': 'Bandingkan & Nonton Bareng',
+  'Pick two titles to compare': 'Pilih dua judul untuk dibandingkan',
+  'Pick two lists to combine': 'Pilih dua daftar untuk digabungkan',
+  'Choose one of your lists': 'Pilih salah satu daftarmu',
+  'Title A': 'Judul A',
+  'Title B': 'Judul B',
+  'List A': 'Daftar A',
+  'List B': 'Daftar B',
+  'A good place for film people.': 'Tempat seru untuk pecinta film.',
+  'Every conversation starts somewhere.': 'Setiap obrolan dimulai dari sini.',
+  'Short review': 'Ulasan singkat',
+  'Public list': 'Daftar publik',
+  'No rating': 'Tanpa rating',
+  'Search results': 'Hasil pencarian',
+  'Search movies...': 'Cari film...',
+  'Search TV shows...': 'Cari serial TV...',
+  'Filter movies...': 'Filter film...',
+  'Filter TV shows...': 'Filter serial TV...',
+
+  // Halaman Detail & Person
+  'Add to List': 'Tambah ke Daftar',
+  'Share': 'Bagikan',
+  'Overview': 'Sinopsis',
+  'Cast & Crew': 'Pemeran & Kru',
+  'Cast': 'Pemeran',
+  'Gallery': 'Galeri',
+  'Reviews': 'Ulasan',
+  'Similar': 'Serupa',
+  'Recommendations': 'Rekomendasi',
+  'Where to Watch': 'Tempat Menonton',
+  'My rating and notes': 'Rating dan catatan saya',
+  'Episode tracker': 'Pelacak episode',
+  'Mark entire season watched': 'Tandai semua episode ditonton',
+  'Clear season': 'Hapus tanda season',
+  'Mark watched': 'Tandai ditonton',
+  'Filmography': 'Filmografi',
+  'Unwatched only': 'Belum ditonton saja',
+  'Biography': 'Biografi',
+  'Known For': 'Dikenal Lewat',
+  'Current': 'Sedang dibuka',
+
+  // Kartu Film & Dialog
+  'Save to list': 'Simpan ke daftar',
+  'Save to list...': 'Simpan ke daftar...',
+  'Mark as watched': 'Tandai sudah ditonton',
+  'Mark as unwatched': 'Tandai belum ditonton',
+  'Create': 'Buat',
+  'New list name': 'Nama daftar baru',
+  'List name': 'Nama daftar',
+  'Tell us what you are in the mood for and we will pick something.': 'Kasih tahu mood kamu, nanti kami pilihkan tontonannya.',
+  'Quick moods': 'Mood cepat',
+  'or set your own': 'atau atur sendiri',
+  'Type': 'Tipe',
+  'Genre': 'Genre',
+  'Duration': 'Durasi',
+  'Minimum rating': 'Rating minimum',
+  'Skip titles I already marked as watched': 'Lewati judul yang sudah saya tandai ditonton',
+
+  // Watchlist, Lists & Roulette
+  'My Watchlist': 'Watchlist Saya',
+  'My Lists': 'Daftar Saya',
+  'Watching Diary': 'Diary Nonton',
+  'Share My List': 'Bagikan Daftar',
+  'Share your list': 'Bagikan daftar kamu',
+  'Send a link or create an image to keep.': 'Kirim tautan atau buat gambar untuk disimpan.',
+  'List link': 'Tautan daftar',
+  'Copy link': 'Salin tautan',
+  'Copied': 'Tersalin',
+  'Share to': 'Bagikan ke',
+  'Make it a picture': 'Jadikan gambar',
+  'Create image': 'Buat gambar',
+  'Create a list image': 'Buat gambar daftar',
+  'Choose a layout': 'Pilih tata letak',
+  'Back to sharing': 'Kembali ke berbagi',
+  'Download PNG': 'Unduh PNG',
+  'Create List': 'Buat Daftar',
+  'New List': 'Daftar Baru',
+  'Rename': 'Ganti Nama',
+  'Delete': 'Hapus',
+  'Pick one for me': 'Pilihkan untukku',
+  'Spin again': 'Acak lagi',
+  'View details': 'Lihat detail',
+  'Ranked list': 'Daftar berperingkat',
+  'Coming Up': 'Segera Tayang',
+  'Compare / Watch Together': 'Bandingkan / Nonton Bareng',
+  'All': 'Semua',
+  'All status': 'Semua status',
+  'Unwatched': 'Belum ditonton',
+  'Watched': 'Sudah ditonton',
+  'All ratings': 'Semua rating',
+  'Rated 8+': 'Rating 8+',
+  'Rated 6+': 'Rating 6+',
+  'Unrated': 'Belum dirating',
+  'All runtimes': 'Semua durasi',
+  'Under 90 min': 'Di bawah 90 mnt',
+  '90–120 min': '90–120 mnt',
+  'Over 120 min': 'Di atas 120 mnt',
+  'Older': 'Lebih lama',
+  'Clear All': 'Hapus Semua',
+  'Search your list...': 'Cari di daftar kamu...',
+
+  // My Space, Wrapped, Backup & Diary
+  'Year in Review': 'Kilas Balik Tahunan',
+  'A dark-gold snapshot of everything you watched and loved.': 'Ringkasan semua film & serial yang sudah kamu tonton dan sukai.',
+  'Download Wrapped PNG': 'Unduh Wrapped PNG',
+  'Titles Watched': 'Judul Ditonton',
+  'Estimated Hours': 'Estimasi Jam',
+  'Average Rating': 'Rata-rata Rating',
+  'Most Active Month': 'Bulan Teraktif',
+  'Monthly Activity': 'Aktivitas Bulanan',
+  'Top Favorites': 'Favorit Teratas',
+  'Open Watching Diary': 'Buka Diary Nonton',
+  'Backup & Restore': 'Cadangkan & Pulihkan',
+  'Export to CSV (Letterboxd-compatible)': 'Ekspor ke CSV (Kompatibel Letterboxd)',
+  'Export Watchlist CSV': 'Ekspor Watchlist CSV',
+  'Export Diary CSV': 'Ekspor Diary CSV',
+  'Export CSV': 'Ekspor CSV',
+  'Import from Letterboxd or IMDb CSV': 'Impor dari CSV Letterboxd atau IMDb',
+  'Choose CSV file': 'Pilih file CSV',
+  'Import titles': 'Impor judul',
+  'Start over': 'Mulai ulang',
+  'The films, the stories, and what stayed with you.': 'Film, cerita, dan kesan yang membekas untukmu.',
+  'Find your next film': 'Cari film berikutnya',
+  'Explore movies': 'Jelajahi film',
+  'Search titles or notes...': 'Cari judul atau catatan...',
+  'Movies and TV shows': 'Film dan serial TV',
+  'Newest first': 'Terbaru dulu',
+  'Oldest first': 'Terlama dulu',
+  'Highest rated': 'Rating tertinggi',
+  'Clear filters': 'Hapus filter',
+  'Edit review': 'Edit ulasan',
+  'Not rated': 'Belum dirating',
+
+  // Compare & Watch Together
+  'Compare Titles': 'Bandingkan Judul',
+  'Watch Together': 'Nonton Bareng',
+  'Swap': 'Tukar',
+  'Copy comparison link': 'Salin tautan perbandingan',
+  'Shared Picks': 'Pilihan Bersama',
+  'Combined Pool': 'Gabungan Daftar',
+  'Pick one for us': 'Pilihkan untuk kita',
+
+  // Community
+  'Share a take or list': 'Bagikan ulasan atau daftar',
+  'Search titles, reviews, or people...': 'Cari judul, ulasan, atau orang...',
+  'Most liked': 'Paling disukai',
+  'Clear search': 'Hapus pencarian',
+  'Back to Community feed': 'Kembali ke beranda Komunitas',
+  'Curated lists': 'Daftar pilihan',
+  'Short reviews': 'Ulasan singkat',
+  'Public lists': 'Daftar publik',
+  'Publish publicly': 'Publikasikan',
+  'What\'s your take?': 'Apa pendapatmu?',
+
+  // Search Page
+  'Search Movies, TV Shows & People': 'Cari Film, Serial TV & Orang',
+  'People': 'Orang',
+  'Type a movie, TV show, or actor name...': 'Ketik judul film, serial TV, atau nama aktor...',
+};
+
+function translateUiText(text, lang) {
+  if (lang !== 'id-ID' || typeof text !== 'string') return text;
+  const normalized = text.replace(/\s+/g, ' ').trim();
+  if (!normalized) return text;
+  const translated = UI_TRANSLATIONS_ID[normalized];
+  if (!translated) return text;
+  const leading = /^\s*/.exec(text)[0];
+  const trailing = /\s*$/.exec(text)[0];
+  return `${leading}${translated}${trailing}`;
+}
+
+function translateSubtreeToId(rootNode) {
+  if (!rootNode) return;
+  const skipTags = new Set(['SCRIPT', 'STYLE', 'CODE', 'KBD', 'NOSCRIPT']);
+
+  function walk(node) {
+    if (!node) return;
+    if (node.nodeType === 3) {
+      const next = translateUiText(node.nodeValue, 'id-ID');
+      if (next !== node.nodeValue) node.nodeValue = next;
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    if (skipTags.has(node.tagName)) return;
+
+    if (typeof node.placeholder === 'string' && node.placeholder) {
+      const nextPlaceholder = translateUiText(node.placeholder, 'id-ID');
+      if (nextPlaceholder !== node.placeholder) node.placeholder = nextPlaceholder;
+    }
+
+    const children = node.childNodes || node.children || [];
+    for (let i = 0; i < children.length; i += 1) {
+      walk(children[i]);
+    }
+  }
+
+  walk(rootNode);
+}
+
+let uiLangObserver = null;
+
+/**
+ * Terapkan bahasa UI (EN / ID) ke dokumen dan amati elemen dinamis
+ * saat mode Bahasa Indonesia aktif. Di mode EN tidak melakukan apa-apa
+ * karena teks bawaan HTML/JS sudah berbahasa Inggris.
+ */
+function initUiLanguage() {
+  const lang = typeof getPreferredLanguage === 'function' ? getPreferredLanguage() : 'en-US';
+  if (typeof document !== 'undefined' && document.documentElement) {
+    document.documentElement.lang = lang === 'id-ID' ? 'id' : 'en';
+  }
+  if (lang !== 'id-ID' || typeof document === 'undefined' || !document.body) return;
+
+  translateSubtreeToId(document.body);
+
+  if (typeof MutationObserver === 'function' && !uiLangObserver) {
+    let scheduled = false;
+    const pendingRoots = new Set();
+    uiLangObserver = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        if (mutation.type === 'characterData' && mutation.target) {
+          pendingRoots.add(mutation.target);
+        } else if (mutation.type === 'childList') {
+          mutation.addedNodes.forEach((node) => pendingRoots.add(node));
+        }
+      }
+      if (!scheduled && pendingRoots.size > 0) {
+        scheduled = true;
+        const flush = () => {
+          scheduled = false;
+          const batch = [...pendingRoots];
+          pendingRoots.clear();
+          batch.forEach((node) => translateSubtreeToId(node));
+        };
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(flush);
+        else setTimeout(flush, 0);
+      }
+    });
+    uiLangObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+}
+
 /**
  * Menandai link navbar yang sesuai dengan halaman saat ini
  * dengan class "is-active" (dibaca dari nama file di URL).
@@ -1692,6 +2034,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initMobileSearchToggle();
   initSearchShortcut();
   initLanguageToggle();
+  initUiLanguage();
   initScrollReveal();
   initScrollTopButton();
   initNavbarAutoHide();
