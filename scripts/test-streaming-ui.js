@@ -13,12 +13,14 @@ const platform = new Select();
 const hint = {};
 const state = { watchRegion: 'ID', providerId: '8', searchQuery: '', list: '' };
 const pending = [];
+const savedRegions = [];
 let changes = 0;
 const context = vm.createContext({
   document: { addEventListener() {}, getElementById: id => ({ streamingCountry: country, streamingPlatform: platform, streamingHint: hint })[id] },
   Option: function(text, value) { return { text, value: String(value) }; },
   fetchStreamingRegions: async () => ({ results: [{ iso_3166_1: 'ID', english_name: 'Indonesia' }, { iso_3166_1: 'US', english_name: 'United States' }] }),
   fetchStreamingProviders: (type, region) => new Promise(resolve => pending.push({ type, region, resolve })),
+  setPreferredWatchRegion: code => { savedRegions.push(code); },
   state, changed: () => { changes++; },
 });
 vm.runInContext(fs.readFileSync('js/main.js', 'utf8'), context);
@@ -60,5 +62,6 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
   country.trigger('change');
   assert.equal(state.watchRegion, '');
   assert.equal(platform.disabled, true);
+  assert.deepEqual(savedRegions, ['US', 'ID', '']);
   console.log('Streaming UI interaction tests passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });

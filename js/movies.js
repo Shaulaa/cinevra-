@@ -71,7 +71,8 @@ fetchTrendingMovies('week').catch(() => {});
 
 CinevraCloud.boot( () => {
   const params = new URLSearchParams(window.location.search);
-  movieState.watchRegion = params.has('country') ? params.get('country') : (params.has('search') || params.has('list') ? '' : 'ID');
+  const savedRegion = typeof getPreferredWatchRegion === 'function' ? getPreferredWatchRegion() : '';
+  movieState.watchRegion = params.has('country') ? params.get('country') : (params.has('search') || params.has('list') ? '' : (savedRegion || 'ID'));
   movieState.providerId = /^\d+$/.test(params.get('platform') || '') ? params.get('platform') : '';
   syncMovieStreaming = initStreamingFilters({ type: 'movie', state: movieState, onChange: () => {
     movieState.page = 1;

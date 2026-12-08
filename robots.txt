@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /account.html
+Disallow: /auth-callback.html
+Disallow: /offline.html
+
+Sitemap: https://cinevra-khaki.vercel.app/sitemap.xml

@@ -1562,6 +1562,9 @@ function initStreamingFilters({ type, state, onChange }) {
     state.watchRegion = country.value;
     state.providerId = '';
     state.list = '';
+    if (typeof setPreferredWatchRegion === 'function') {
+      setPreferredWatchRegion(country.value);
+    }
     loadProviders();
     onChange();
   });

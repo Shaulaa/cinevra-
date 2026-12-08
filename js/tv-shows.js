@@ -62,7 +62,8 @@ fetchTrendingTV('week').catch(() => {});
 
 CinevraCloud.boot( () => {
   const params = new URLSearchParams(window.location.search);
-  tvState.watchRegion = params.has('country') ? params.get('country') : (params.has('search') || params.has('list') ? '' : 'ID');
+  const savedRegion = typeof getPreferredWatchRegion === 'function' ? getPreferredWatchRegion() : '';
+  tvState.watchRegion = params.has('country') ? params.get('country') : (params.has('search') || params.has('list') ? '' : (savedRegion || 'ID'));
   tvState.providerId = /^\d+$/.test(params.get('platform') || '') ? params.get('platform') : '';
   syncTVStreaming = initStreamingFilters({ type: 'tv', state: tvState, onChange: () => {
     tvState.page = 1;
