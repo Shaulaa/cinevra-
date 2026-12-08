@@ -115,9 +115,14 @@ function initMobileSearchToggle() {
   });
 
   if (closeBtn) {
-    closeBtn.addEventListener('click', () => {
+    closeBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
       closeMobileSearch();
-      if (input) input.value = '';
+      form.classList.remove('has-value');
+      if (input) {
+        input.value = '';
+        input.blur();
+      }
       if (resultsBox) {
         resultsBox.classList.remove('is-open');
         resultsBox.innerHTML = '';
@@ -338,8 +343,19 @@ function initNavbarSearch() {
     }
   }, 250);
 
+  // klik ikon search (saat masih bulat 40x40) langsung melebar & fokus ke input
+  form.addEventListener('click', (event) => {
+    if (event.target.closest && (event.target.closest('.navbar__search-close') || event.target.closest('.navbar__search-results'))) {
+      return;
+    }
+    if (document.activeElement !== input) {
+      input.focus();
+    }
+  });
+
   input.addEventListener('input', () => {
     const value = input.value.trim();
+    form.classList.toggle('has-value', value.length > 0);
     if (value === '') {
       if (activeController) activeController.abort();
       renderRecentSearchesDropdown(resultsBox);

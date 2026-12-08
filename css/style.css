@@ -384,27 +384,57 @@ input:focus-visible {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 280px;
+  gap: 0;
+  width: 40px;
+  height: 40px;
   min-width: 0;
-  padding: 9px 14px;
+  flex-shrink: 0;
+  padding: 0 11px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 999px;
-  transition: border-color var(--transition);
+  cursor: pointer;
+  transition: width 460ms cubic-bezier(0.25, 0.8, 0.25, 1), padding 460ms cubic-bezier(0.25, 0.8, 0.25, 1), gap 460ms ease, border-color 320ms ease, background 320ms ease, box-shadow 320ms ease;
+}
+
+.navbar__search:hover,
+.navbar__search:focus-within,
+.navbar__search.has-value,
+.navbar__search:has(.navbar__search-results.is-open) {
+  width: 272px;
+  padding: 0 12px 0 14px;
+  gap: 8px;
+  cursor: text;
+  border-color: rgba(227, 179, 65, 0.45);
+  background: var(--bg-elevated);
 }
 
 .navbar__search:focus-within {
   border-color: var(--accent-gold);
+  box-shadow: 0 0 0 3px rgba(227, 179, 65, 0.12);
 }
 
 .navbar__search input {
-  flex: 1;
+  flex: 0 1 0;
+  width: 0;
   min-width: 0;
+  opacity: 0;
+  pointer-events: none;
   background: none;
   border: none;
   color: var(--text-primary);
   font-size: 14px;
+  transition: opacity 320ms ease;
+}
+
+.navbar__search:hover input,
+.navbar__search:focus-within input,
+.navbar__search.has-value input,
+.navbar__search:has(.navbar__search-results.is-open) input {
+  flex: 1;
+  width: 100%;
+  opacity: 1;
+  pointer-events: auto;
 }
 
 /* matikan outline default browser di sini, karena border pill di atas
@@ -420,22 +450,45 @@ input:focus-visible {
 
 .navbar__search svg {
   flex-shrink: 0;
-  color: var(--text-muted);
+  color: var(--text-secondary);
+  transition: color var(--transition);
+}
+
+.navbar__search:hover > svg,
+.navbar__search:focus-within > svg {
+  color: var(--accent-gold-soft);
 }
 
 .navbar__search-close {
-  display: none; /* cuma muncul pas search mode mobile aktif */
+  display: none;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  width: 24px;
+  height: 24px;
   background: none;
   border: none;
+  border-radius: 50%;
   color: var(--text-muted);
-  padding: 2px;
+  padding: 0;
+  cursor: pointer;
+  transition: color var(--transition), background var(--transition);
 }
 
-/* petunjuk shortcut "/" di pojok kanan kotak search desktop */
+.navbar__search-close:hover {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.navbar__search:focus-within .navbar__search-close,
+.navbar__search.has-value .navbar__search-close {
+  display: inline-flex;
+}
+
+/* petunjuk shortcut "/" cuma muncul saat search desktop lagi melebar & kosong */
 .navbar__search-kbd {
   flex-shrink: 0;
-  display: inline-flex;
+  display: none;
   align-items: center;
   justify-content: center;
   min-width: 20px;
@@ -453,6 +506,10 @@ input:focus-visible {
   user-select: none;
 }
 
+.navbar__search:hover .navbar__search-kbd {
+  display: inline-flex;
+}
+
 .navbar__search:focus-within .navbar__search-kbd,
 .navbar__search.has-value .navbar__search-kbd,
 .navbar__search input:not(:placeholder-shown) ~ .navbar__search-kbd {
@@ -463,7 +520,8 @@ input:focus-visible {
 .navbar__search-results {
   position: absolute;
   top: calc(100% + 10px);
-  left: 0;
+  left: auto;
+  right: 0;
   width: 340px;
   max-height: 420px;
   overflow-y: auto;
@@ -711,12 +769,17 @@ input:focus-visible {
   border-color: var(--accent-gold);
 }
 
-/* tombol "Surprise Me", ada di semua halaman lewat navbar */
+/* tombol "Surprise Me", awalnya bulat 40x40 sejajar Search & Account,
+   lalu melebar mulus jadi pill menampilkan teks saat hover/fokus */
 .navbar__surprise-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 16px;
+  justify-content: flex-start;
+  height: 40px;
+  min-width: 40px;
+  padding: 0 11px;
+  gap: 0;
+  flex-shrink: 0;
   border-radius: 999px;
   border: 1px solid rgba(227, 179, 65, 0.35);
   background: rgba(227, 179, 65, 0.08);
@@ -724,18 +787,42 @@ input:focus-visible {
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
-  transition: border-color var(--transition), background var(--transition), transform var(--transition);
+  cursor: pointer;
+  transition: padding 460ms cubic-bezier(0.25, 0.8, 0.25, 1), border-color 320ms ease, background 320ms ease, box-shadow 320ms ease;
 }
 
-.navbar__surprise-btn:hover {
+.navbar__surprise-btn-text {
+  display: inline-block;
+  max-width: 0;
+  opacity: 0;
+  margin-left: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: max-width 460ms cubic-bezier(0.25, 0.8, 0.25, 1), opacity 320ms ease, margin-left 460ms cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.navbar__surprise-btn:hover,
+.navbar__surprise-btn:focus-visible {
+  padding: 0 16px 0 13px;
   border-color: var(--accent-gold);
   background: rgba(227, 179, 65, 0.16);
-  transform: translateY(-2px);
+  box-shadow: 0 0 18px rgba(227, 179, 65, 0.14);
+}
+
+.navbar__surprise-btn:hover .navbar__surprise-btn-text,
+.navbar__surprise-btn:focus-visible .navbar__surprise-btn-text {
+  max-width: 110px;
+  opacity: 1;
+  margin-left: 8px;
 }
 
 .navbar__surprise-btn svg {
   flex-shrink: 0;
-  transition: transform 500ms ease;
+  transition: transform 650ms cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.navbar__surprise-btn:hover svg {
+  transform: rotate(180deg);
 }
 
 .navbar__surprise-btn.is-loading {
@@ -863,16 +950,32 @@ input:focus-visible {
     left: 16px;
     right: 16px;
     width: auto;
+    height: auto;
+    gap: 8px;
     z-index: 106;
     min-height: 52px;
     padding: 12px 14px;
     background: var(--bg-elevated);
     border-radius: var(--radius-md);
     box-shadow: none;
+    cursor: text;
+  }
+
+  .navbar__search.is-mobile-open input {
+    flex: 1;
+    width: 100%;
+    opacity: 1;
+    pointer-events: auto;
   }
 
   .navbar__search.is-mobile-open .navbar__search-close {
     display: flex;
+  }
+
+  .navbar__search.is-mobile-open .navbar__search-results {
+    left: 0;
+    right: 0;
+    width: 100%;
   }
 
   .navbar__search-kbd {
@@ -1009,17 +1112,27 @@ input:focus-visible {
   .navbar__surprise-btn {
     width: 44px;
     height: 44px;
+    min-width: 44px;
     padding: 0;
     justify-content: center;
     border-radius: var(--radius-sm);
     background: none;
     border: none;
+    box-shadow: none;
     color: var(--text-primary);
     /* .navbar__links & .navbar__watchlist-link disembunyikan di mobile,
        jadi tersisa cuma logo + surprise-btn + mobile-actions. Tanpa ini,
        justify-content:space-between di .navbar bakal narik surprise-btn
        ke tengah, jauh dari tombol search/hamburger di navbar__mobile-actions */
     margin-left: auto;
+  }
+
+  .navbar__surprise-btn:hover,
+  .navbar__surprise-btn:focus-visible {
+    padding: 0;
+    background: none;
+    border: none;
+    box-shadow: none;
   }
 
   .navbar__surprise-btn-text {
