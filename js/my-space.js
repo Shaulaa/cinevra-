@@ -65,7 +65,37 @@ function init() {
   });
 
   initWrappedSection();
+  initCsvExportButtons();
   initCsvImportSection();
+}
+
+function initCsvExportButtons() {
+  const watchlistBtn = document.getElementById('csvExportWatchlistBtn');
+  const diaryBtn = document.getElementById('csvExportDiaryBtn');
+
+  if (watchlistBtn) {
+    watchlistBtn.addEventListener('click', () => {
+      const items = typeof getWatchlist === 'function' ? getWatchlist() : [];
+      if (!items.length) {
+        showToast('Your Watchlist is empty');
+        return;
+      }
+      downloadCsvFile(buildWatchlistCsv(items), 'cinevra-watchlist.csv');
+      showToast(`Exported ${items.length} ${items.length === 1 ? 'title' : 'titles'} to CSV`);
+    });
+  }
+
+  if (diaryBtn) {
+    diaryBtn.addEventListener('click', () => {
+      const entries = typeof getDiaryEntries === 'function' ? getDiaryEntries() : [];
+      if (!entries.length) {
+        showToast('Your Watching Diary is empty');
+        return;
+      }
+      downloadCsvFile(buildDiaryCsv(entries), 'cinevra-diary.csv');
+      showToast(`Exported ${entries.length} diary ${entries.length === 1 ? 'entry' : 'entries'} to CSV`);
+    });
+  }
 }
 
 /**

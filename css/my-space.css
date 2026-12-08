@@ -956,3 +956,14 @@
     justify-content: center;
   }
 }
+
+.csv-export-card {
+  margin-bottom: var(--space-4);
+}
+
+.csv-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex-shrink: 0;
+}

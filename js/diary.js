@@ -237,6 +237,19 @@ function initDiary() {
       if (control === runtime && runtime.value) ensureRuntimes(version);
     });
   });
+  const exportBtn = document.getElementById('diaryExportCsvBtn');
+  if (exportBtn && typeof buildDiaryCsv === 'function' && typeof downloadCsvFile === 'function') {
+    exportBtn.addEventListener('click', () => {
+      if (!entries.length) {
+        if (typeof showToast === 'function') showToast('Your Watching Diary is empty');
+        return;
+      }
+      downloadCsvFile(buildDiaryCsv(entries), 'cinevra-diary.csv');
+      if (typeof showToast === 'function') {
+        showToast(`Exported ${entries.length} diary ${entries.length === 1 ? 'entry' : 'entries'} to CSV`);
+      }
+    });
+  }
   document.getElementById('diaryReset').addEventListener('click', () => { resetFilters(); search.focus(); });
   retry.addEventListener('click', load);
   more.addEventListener('click', () => {

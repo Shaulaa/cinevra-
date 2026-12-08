@@ -21,12 +21,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://image.tmdb.org">
+  <link rel="dns-prefetch" href="https://api.themoviedb.org">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="css/style.css">
   <!-- pakai movies.css lagi karena layout filter bar & grid-nya identik -->
   <link rel="stylesheet" href="css/movies.css">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
 
   <noscript>
     <div class="noscript-banner">
@@ -113,7 +115,7 @@
 
   <div class="navbar__backdrop" id="navBackdrop"></div>
 
-  <main class="container">
+  <main id="main-content" class="container">
 
     <!-- ================= LIST HERO ================= -->
     <section class="list-hero" id="listHero">

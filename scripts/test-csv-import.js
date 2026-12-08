@@ -227,7 +227,45 @@ vm.runInContext(fs.readFileSync('js/csv-import.js', 'utf8'), context);
   assert.equal(customLists[0].name, 'Letterboxd Import');
   assert.equal(customLists[0].items.length, 2);
 
-  console.log('CSV import parser, format detection, row cap, matching, cancel, and safe merge tests passed');
+  // 8. CSV Export (Letterboxd-compatible + RFC4180 + round-trip)
+  assert.equal(context.escapeCsvCell('Simple'), 'Simple');
+  assert.equal(context.escapeCsvCell('A, "Quoted"\nNote'), '"A, ""Quoted""\nNote"');
+  assert.equal(context.formatLetterboxdRating(9), '4.5');
+  assert.equal(context.formatLetterboxdRating(8), '4');
+  assert.equal(context.formatLetterboxdRating(''), '');
+
+  const exportedWatchlist = context.buildWatchlistCsv([
+    { id: 550, type: 'movie', title: 'Fight Club', year: '1999', watched: true },
+    { id: 1396, type: 'tv', title: 'Breaking, "Bad"', year: '2008', watched: false },
+  ]);
+  assert.ok(exportedWatchlist.startsWith('tmdbID,Title,Year,Type,Watched\r\n'));
+  assert.ok(exportedWatchlist.includes('550,Fight Club,1999,movie,Yes'));
+  assert.ok(exportedWatchlist.includes('1396,"Breaking, ""Bad""",2008,tv,No'));
+
+  const exportedDiary = context.buildDiaryCsv([
+    {
+      id: 438631,
+      type: 'movie',
+      rating: 9,
+      watchedOn: '2026-05-12',
+      note: 'Stunning, "epic"\nre-watch!',
+      item: { title: 'Dune', year: '2021' },
+    },
+  ]);
+  assert.ok(exportedDiary.startsWith('tmdbID,Title,Year,WatchedDate,Rating,Review\r\n'));
+  assert.ok(exportedDiary.includes('438631,Dune,2021,2026-05-12,4.5,"Stunning, ""epic""\nre-watch!"'));
+
+  // Round-trip: exported Diary CSV can be parsed right back by Cinevra's importer
+  const roundTrip = context.parseImportCsv(exportedDiary);
+  assert.equal(roundTrip.error, null);
+  assert.equal(roundTrip.entries.length, 1);
+  assert.equal(roundTrip.entries[0].title, 'Dune');
+  assert.equal(roundTrip.entries[0].year, '2021');
+  assert.equal(roundTrip.entries[0].rating, 9);
+  assert.equal(roundTrip.entries[0].watchedOn, '2026-05-12');
+  assert.equal(roundTrip.entries[0].note, 'Stunning, "epic"\nre-watch!');
+
+  console.log('CSV import/export parser, format detection, row cap, matching, cancel, round-trip and safe merge tests passed');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

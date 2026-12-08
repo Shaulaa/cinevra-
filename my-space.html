@@ -21,11 +21,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://image.tmdb.org">
+  <link rel="dns-prefetch" href="https://api.themoviedb.org">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/my-space.css">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
 
   <noscript>
     <div class="noscript-banner">
@@ -112,7 +114,7 @@
 
   <div class="navbar__backdrop" id="navBackdrop"></div>
 
-  <main class="container" data-personal-library>
+  <main id="main-content" class="container" data-personal-library>
     <nav class="space-nav" aria-label="My Space">
       <a href="my-space.html" aria-current="page">My Lists</a>
       <a href="diary.html">Watching Diary</a>
@@ -259,7 +261,20 @@
     <section class="backup-restore" id="backupRestoreSection" aria-labelledby="backupRestoreTitle">
       <div class="backup-restore__head">
         <h2 class="backup-restore__title" id="backupRestoreTitle">Backup &amp; Restore</h2>
-        <p class="backup-restore__subtitle">Bring your watching history, ratings, and lists from Letterboxd or IMDb into Cinevra.</p>
+        <p class="backup-restore__subtitle">Bring your watching history, ratings, and lists from Letterboxd or IMDb into Cinevra, or export your collection anytime.</p>
+      </div>
+
+      <div class="csv-import-card csv-export-card">
+        <div class="csv-import-card__top">
+          <div>
+            <h3 class="csv-import-card__heading">Export to CSV (Letterboxd-compatible)</h3>
+            <p class="csv-import-card__desc">Download your Watchlist or Watching Diary as standard CSV files with TMDB IDs, watch dates, 5-star ratings, and notes.</p>
+          </div>
+          <div class="csv-export-actions">
+            <button class="btn btn--outline" id="csvExportWatchlistBtn" type="button">Export Watchlist CSV</button>
+            <button class="btn btn--outline" id="csvExportDiaryBtn" type="button">Export Diary CSV</button>
+          </div>
+        </div>
       </div>
 
       <div class="csv-import-card">

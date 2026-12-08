@@ -168,6 +168,8 @@ function renderDetail(item) {
     const bgWrap = document.createElement('div');
     bgWrap.className = 'detail-hero__backdrop';
     const bgImg = document.createElement('img');
+    bgImg.fetchPriority = 'high';
+    bgImg.decoding = 'async';
     bgImg.src = backdropUrl;
     bgImg.alt = `Backdrop ${item.title}`; // aman: properti .alt, bukan innerHTML
     attachImageFallback(bgImg);
@@ -181,6 +183,8 @@ function renderDetail(item) {
   posterWrap.innerHTML = '';
   if (posterUrl) {
     const posterImg = document.createElement('img');
+    posterImg.fetchPriority = 'high';
+    posterImg.decoding = 'async';
     posterImg.src = posterUrl;
     posterImg.alt = `Poster ${item.title}`;
     attachImageFallback(posterImg);

@@ -145,13 +145,14 @@ function detectCsvFormat(headers, fileName = '') {
     return { format: 'imdb', subType };
   }
 
-  // Letterboxd: Letterboxd URI atau Name + Year
+  // Letterboxd (export Name/Watched Date maupun format import Title/WatchedDate/tmdbID)
   if (
     set.has('letterboxd uri') ||
-    (set.has('name') && (set.has('year') || set.has('watched date') || set.has('rating') || set.has('review')))
+    set.has('tmdbid') ||
+    ((set.has('name') || set.has('title')) && (set.has('year') || set.has('watched date') || set.has('watcheddate') || set.has('rating') || set.has('review')))
   ) {
     let subType = 'watched';
-    if (set.has('watched date') || /diary/.test(lowerName)) subType = 'diary';
+    if (set.has('watched date') || set.has('watcheddate') || /diary/.test(lowerName)) subType = 'diary';
     else if (set.has('review') || /reviews/.test(lowerName)) subType = 'reviews';
     else if (set.has('rating') || /ratings/.test(lowerName)) subType = 'ratings';
     else if (/watchlist/.test(lowerName)) subType = 'watchlist';
@@ -220,13 +221,13 @@ function parseImportCsv(text, { fileName = '', maxRows = CSV_IMPORT_MAX_ROWS } =
   const entries = [];
   limitedRows.forEach((row, index) => {
     if (format === 'letterboxd') {
-      const title = getCell(row, 'name');
+      const title = getCell(row, 'name', 'title');
       const yearRaw = getCell(row, 'year');
       const year = /^\d{4}$/.test(yearRaw) ? yearRaw : '';
       if (!title) return;
 
       const rating = convertLetterboxdRating(getCell(row, 'rating'));
-      const watchedDate = normalizeCsvDate(getCell(row, 'watched date'));
+      const watchedDate = normalizeCsvDate(getCell(row, 'watched date', 'watcheddate'));
       const loggedDate = normalizeCsvDate(getCell(row, 'date'));
       const note = getCell(row, 'review').slice(0, 1000);
       const isWatchlist = subType === 'watchlist';
@@ -640,4 +641,91 @@ async function applyCsvImport(matchedRows, options = {}) {
     addedCount,
     personalUpdated,
   };
+}
+
+/* =========================================================
+   CSV EXPORT (Letterboxd-compatible, RFC4180)
+   Biar data user 100% portabel dan bisa di-import balik ke
+   Letterboxd maupun Cinevra kapan aja.
+   ========================================================= */
+
+/**
+ * Escape satu sel CSV sesuai RFC4180 (bungkus kutip bila ada koma,
+ * kutip ganda, atau newline).
+ */
+function escapeCsvCell(value) {
+  if (value === null || value === undefined) return '';
+  const str = String(value);
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+/**
+ * Konversi rating 1–10 Cinevra ke skala 0.5–5 bintang Letterboxd.
+ */
+function formatLetterboxdRating(rating10) {
+  const num = Number(rating10);
+  if (!Number.isFinite(num) || num <= 0) return '';
+  const stars = Math.max(0.5, Math.min(5, Math.round(num) / 2));
+  return Number.isInteger(stars) ? String(stars) : stars.toFixed(1);
+}
+
+/**
+ * Bangun file CSV Watchlist (kompatibel import Letterboxd: tmdbID, Title, Year).
+ * @param {Array} items
+ * @returns {string}
+ */
+function buildWatchlistCsv(items) {
+  const rows = [['tmdbID', 'Title', 'Year', 'Type', 'Watched']];
+  for (const item of Array.isArray(items) ? items : []) {
+    if (!item || !item.title) continue;
+    rows.push([
+      item.id ?? '',
+      item.title,
+      item.year || '',
+      item.type === 'tv' ? 'tv' : 'movie',
+      item.watched ? 'Yes' : 'No',
+    ]);
+  }
+  return rows.map((cols) => cols.map(escapeCsvCell).join(',')).join('\r\n') + '\r\n';
+}
+
+/**
+ * Bangun file CSV Watching Diary (kompatibel import Letterboxd:
+ * tmdbID, Title, Year, WatchedDate, Rating [0.5-5], Review).
+ * @param {Array} entries - hasil getDiaryEntries()
+ * @returns {string}
+ */
+function buildDiaryCsv(entries) {
+  const rows = [['tmdbID', 'Title', 'Year', 'WatchedDate', 'Rating', 'Review']];
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    if (!entry) continue;
+    const title = entry.item?.title || `${entry.type === 'tv' ? 'TV show' : 'Movie'} #${entry.id}`;
+    rows.push([
+      entry.id ?? '',
+      title,
+      entry.item?.year || '',
+      entry.watchedOn || '',
+      formatLetterboxdRating(entry.rating),
+      entry.note || '',
+    ]);
+  }
+  return rows.map((cols) => cols.map(escapeCsvCell).join(',')).join('\r\n') + '\r\n';
+}
+
+/**
+ * Trigger download file CSV UTF-8 di browser.
+ */
+function downloadCsvFile(csvText, filename) {
+  const blob = new Blob(['\uFEFF', csvText], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
