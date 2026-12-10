@@ -217,14 +217,39 @@ function initSearchShortcut() {
   });
 }
 
-/**
- * Pasang kontrol pilihan bahasa konten TMDB (EN / ID) di footer supaya
- * muncul rapi di semua halaman tanpa bikin navbar jadi sesak.
- */
-function initLanguageToggle() {
-  const footerLinks = document.querySelector('.site-footer__links');
-  if (!footerLinks || footerLinks.querySelector('.lang-toggle')) return;
+const SUPPORTED_LANGUAGE_META = [
+  { code: 'en-US', shortLabel: 'EN', fullName: 'English' },
+  { code: 'id-ID', shortLabel: 'ID', fullName: 'Indonesian' },
+];
 
+function switchContentLanguage(code, fullName) {
+  const currentLang = typeof getPreferredLanguage === 'function' ? getPreferredLanguage() : 'en-US';
+  if (currentLang === code) return false;
+
+  if (typeof setPreferredLanguage === 'function') {
+    const saved = setPreferredLanguage(code);
+    if (!saved) return false;
+  }
+
+  if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+    document.querySelectorAll('.lang-toggle__btn').forEach((itemBtn) => {
+      const selected = itemBtn.getAttribute('data-lang') === code;
+      itemBtn.classList.toggle('is-active', selected);
+      itemBtn.setAttribute('aria-pressed', String(selected));
+    });
+  }
+
+  if (typeof showToast === 'function') {
+    showToast(`Content language set to ${fullName}`);
+  }
+
+  if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+    window.location.reload();
+  }
+  return true;
+}
+
+function buildLanguageToggleGroup() {
   const activeLang = typeof getPreferredLanguage === 'function' ? getPreferredLanguage() : 'en-US';
 
   const group = document.createElement('div');
@@ -232,12 +257,7 @@ function initLanguageToggle() {
   group.setAttribute('role', 'group');
   group.setAttribute('aria-label', 'Content language');
 
-  const languages = [
-    { code: 'en-US', shortLabel: 'EN', fullName: 'English' },
-    { code: 'id-ID', shortLabel: 'ID', fullName: 'Indonesian' },
-  ];
-
-  languages.forEach(({ code, shortLabel, fullName }) => {
+  SUPPORTED_LANGUAGE_META.forEach(({ code, shortLabel, fullName }) => {
     const btn = document.createElement('button');
     const isActive = activeLang === code;
     btn.type = 'button';
@@ -249,33 +269,295 @@ function initLanguageToggle() {
     btn.title = `${fullName} content`;
 
     btn.addEventListener('click', () => {
-      const currentLang = typeof getPreferredLanguage === 'function' ? getPreferredLanguage() : 'en-US';
-      if (currentLang === code) return;
-
-      if (typeof setPreferredLanguage === 'function') {
-        const saved = setPreferredLanguage(code);
-        if (!saved) return;
-      }
-
-      group.querySelectorAll('.lang-toggle__btn').forEach((itemBtn) => {
-        const selected = itemBtn === btn;
-        itemBtn.classList.toggle('is-active', selected);
-        itemBtn.setAttribute('aria-pressed', String(selected));
-      });
-
-      if (typeof showToast === 'function') {
-        showToast(`Content language set to ${fullName}`);
-      }
-
-      if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
-        window.location.reload();
+      const switched = switchContentLanguage(code, fullName);
+      if (switched) {
+        // sinkronkan tombol dalam grup ini juga (berguna untuk mock DOM tanpa querySelectorAll global)
+        group.querySelectorAll('.lang-toggle__btn').forEach((itemBtn) => {
+          const selected = itemBtn === btn;
+          itemBtn.classList.toggle('is-active', selected);
+          itemBtn.setAttribute('aria-pressed', String(selected));
+        });
       }
     });
 
     group.appendChild(btn);
   });
 
-  footerLinks.appendChild(group);
+  return group;
+}
+
+/**
+ * Pasang kontrol pilihan bahasa konten TMDB (EN / ID) di footer supaya
+ * muncul rapi di semua halaman tanpa bikin navbar jadi sesak.
+ */
+function initLanguageToggle() {
+  const footerLinks = document.querySelector('.site-footer__links');
+  if (!footerLinks || footerLinks.querySelector('.lang-toggle')) return;
+
+  footerLinks.appendChild(buildLanguageToggleGroup());
+}
+
+let activePrefsMenu = null;
+
+function closeNavbarPreferences({ restoreFocus = false } = {}) {
+  if (!activePrefsMenu) return;
+  const { wrap, trigger, panel } = activePrefsMenu;
+  activePrefsMenu = null;
+
+  wrap.classList.remove('is-open');
+  panel.hidden = true;
+  trigger.setAttribute('aria-expanded', 'false');
+  if (restoreFocus && typeof trigger.focus === 'function') {
+    trigger.focus();
+  }
+}
+
+/**
+ * Tombol preferensi tampilan & bahasa di navbar (EN|ID, Theme Dark/OLED/Light,
+ * dan Spoiler-Free Mode) dalam satu popover rapi dengan tombol tutup X.
+ */
+function initNavbarPreferences() {
+  const navbar = document.querySelector('.navbar');
+  if (!navbar || navbar.querySelector('.navbar__prefs')) return;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'navbar__prefs';
+
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.id = 'navPrefsBtn';
+  trigger.className = 'navbar__prefs-btn';
+  trigger.setAttribute('aria-haspopup', 'true');
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.setAttribute('aria-controls', 'navPrefsPanel');
+  trigger.setAttribute('aria-label', 'Display & Language');
+  trigger.title = 'Display & Language';
+  trigger.innerHTML =
+    '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>';
+
+  const panel = document.createElement('div');
+  panel.id = 'navPrefsPanel';
+  panel.className = 'navbar__prefs-panel';
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', 'Display & Language');
+  panel.hidden = true;
+
+  // Header + tombol tutup X
+  const header = document.createElement('div');
+  header.className = 'navbar__prefs-header';
+
+  const title = document.createElement('span');
+  title.className = 'navbar__prefs-title';
+  title.textContent = 'Display & Language';
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'navbar__prefs-close';
+  closeBtn.setAttribute('aria-label', 'Close preferences');
+  closeBtn.innerHTML =
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+  closeBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    closeNavbarPreferences({ restoreFocus: true });
+  });
+
+  header.appendChild(title);
+  header.appendChild(closeBtn);
+  panel.appendChild(header);
+
+  // Baris 1: Bahasa EN | ID
+  const langRow = document.createElement('div');
+  langRow.className = 'navbar__prefs-row';
+  const langLabel = document.createElement('span');
+  langLabel.className = 'navbar__prefs-label';
+  langLabel.textContent = 'Language';
+  langRow.appendChild(langLabel);
+  langRow.appendChild(buildLanguageToggleGroup());
+  panel.appendChild(langRow);
+
+  // Baris 2: Tema (Dark / OLED / Light)
+  const themeSection = document.createElement('div');
+  themeSection.className = 'navbar__prefs-section';
+  const themeLabel = document.createElement('span');
+  themeLabel.className = 'navbar__prefs-label';
+  themeLabel.textContent = 'Theme';
+
+  const themeGroup = document.createElement('div');
+  themeGroup.className = 'prefs-segmented';
+  themeGroup.setAttribute('role', 'group');
+  themeGroup.setAttribute('aria-label', 'Theme');
+
+  const themes = [
+    { id: 'dark', label: 'Dark' },
+    { id: 'oled', label: 'OLED' },
+    { id: 'light', label: 'Light' },
+  ];
+  const currentTheme = typeof getPreferredTheme === 'function' ? getPreferredTheme() : 'dark';
+
+  themes.forEach(({ id, label }) => {
+    const btn = document.createElement('button');
+    const isActive = currentTheme === id;
+    btn.type = 'button';
+    btn.className = `prefs-segmented__btn${isActive ? ' is-active' : ''}`;
+    btn.textContent = label;
+    btn.setAttribute('data-theme-choice', id);
+    btn.setAttribute('aria-pressed', String(isActive));
+
+    btn.addEventListener('click', () => {
+      if (typeof setPreferredTheme === 'function') {
+        const saved = setPreferredTheme(id);
+        if (!saved) return;
+      }
+      themeGroup.querySelectorAll('.prefs-segmented__btn').forEach((itemBtn) => {
+        const selected = itemBtn === btn;
+        itemBtn.classList.toggle('is-active', selected);
+        itemBtn.setAttribute('aria-pressed', String(selected));
+      });
+      if (typeof showToast === 'function') {
+        showToast(`Theme set to ${label}`);
+      }
+    });
+
+    themeGroup.appendChild(btn);
+  });
+
+  themeSection.appendChild(themeLabel);
+  themeSection.appendChild(themeGroup);
+  panel.appendChild(themeSection);
+
+  // Baris 3: Spoiler-Free Mode
+  const spoilerLabel = document.createElement('label');
+  spoilerLabel.className = 'navbar__prefs-toggle-row';
+
+  const spoilerCopy = document.createElement('span');
+  spoilerCopy.className = 'navbar__prefs-toggle-copy';
+  const spoilerTitle = document.createElement('span');
+  spoilerTitle.className = 'navbar__prefs-label';
+  spoilerTitle.textContent = 'Spoiler-Free Mode';
+  const spoilerDesc = document.createElement('span');
+  spoilerDesc.className = 'navbar__prefs-desc';
+  spoilerDesc.textContent = 'Blur synopses & hide ratings until clicked';
+  spoilerCopy.appendChild(spoilerTitle);
+  spoilerCopy.appendChild(spoilerDesc);
+
+  const spoilerSwitch = document.createElement('span');
+  spoilerSwitch.className = 'prefs-switch';
+  const spoilerInput = document.createElement('input');
+  spoilerInput.type = 'checkbox';
+  spoilerInput.id = 'spoilerFreeToggle';
+  spoilerInput.checked = typeof isSpoilerFreeEnabled === 'function' ? isSpoilerFreeEnabled() : false;
+  const spoilerTrack = document.createElement('span');
+  spoilerTrack.className = 'prefs-switch__track';
+  spoilerTrack.setAttribute('aria-hidden', 'true');
+  spoilerSwitch.appendChild(spoilerInput);
+  spoilerSwitch.appendChild(spoilerTrack);
+
+  spoilerInput.addEventListener('change', () => {
+    const enabled = spoilerInput.checked;
+    if (typeof setSpoilerFreeEnabled === 'function') {
+      setSpoilerFreeEnabled(enabled);
+    }
+    if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+      document.querySelectorAll('[data-spoiler-revealed]').forEach((el) => {
+        el.removeAttribute('data-spoiler-revealed');
+      });
+    }
+    if (typeof showToast === 'function') {
+      showToast(enabled ? 'Spoiler-free mode enabled' : 'Spoiler-free mode disabled');
+    }
+  });
+
+  spoilerLabel.appendChild(spoilerCopy);
+  spoilerLabel.appendChild(spoilerSwitch);
+  panel.appendChild(spoilerLabel);
+
+  wrap.appendChild(trigger);
+  wrap.appendChild(panel);
+
+  const mobileActions = navbar.querySelector('.navbar__mobile-actions');
+  const accountSlot = navbar.querySelector('#accountSlot');
+  if (mobileActions && mobileActions.parentNode === navbar) {
+    navbar.insertBefore(wrap, mobileActions);
+  } else if (accountSlot && accountSlot.parentNode === navbar) {
+    navbar.insertBefore(wrap, accountSlot);
+  } else {
+    navbar.appendChild(wrap);
+  }
+
+  trigger.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const opening = panel.hidden;
+    if (!opening) {
+      closeNavbarPreferences({ restoreFocus: false });
+      return;
+    }
+    if (typeof closeActiveCardMenu === 'function') closeActiveCardMenu();
+    if (typeof closeMobileMenu === 'function') closeMobileMenu();
+    if (typeof closeMobileSearch === 'function') closeMobileSearch();
+
+    panel.hidden = false;
+    wrap.classList.add('is-open');
+    trigger.setAttribute('aria-expanded', 'true');
+    activePrefsMenu = { wrap, trigger, panel };
+  });
+
+  panel.addEventListener('click', (event) => {
+    event.stopPropagation();
+  });
+
+  document.addEventListener('click', (event) => {
+    if (!activePrefsMenu) return;
+    if (!wrap.contains(event.target)) {
+      closeNavbarPreferences({ restoreFocus: false });
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && activePrefsMenu) {
+      event.preventDefault();
+      closeNavbarPreferences({ restoreFocus: true });
+    }
+  });
+}
+
+const SPOILER_MASK_SELECTORS = [
+  '.hero__overview',
+  '.hero__rating',
+  '.detail-info__overview',
+  '.detail-info__tagline',
+  '.detail-info__rating',
+  '.quick-preview__overview',
+  '.quick-preview__rating',
+  '.surprise-result__overview',
+  '.surprise-result__rating',
+  '.episode-card__overview',
+  '.review-card__content',
+  '.movie-card__rating',
+].join(', ');
+
+/**
+ * Saat Spoiler-Free Mode aktif, klik pada elemen sinopsis atau rating
+ * yang sedang diburamkan akan membuka elemen tersebut saja.
+ */
+function initSpoilerFreeReveal() {
+  if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+
+  document.addEventListener('click', (event) => {
+    if (!document.documentElement || document.documentElement.getAttribute('data-spoiler-free') !== 'true') {
+      return;
+    }
+    const target = event.target;
+    if (!target || typeof target.closest !== 'function') return;
+    const masked = target.closest(SPOILER_MASK_SELECTORS);
+    if (!masked) return;
+    if (masked.getAttribute('data-spoiler-revealed') === 'true') return;
+
+    masked.setAttribute('data-spoiler-revealed', 'true');
+    if (masked.classList && masked.classList.contains('movie-card__rating')) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  });
 }
 
 // Kamus terjemahan UI Bahasa Inggris -> Bahasa Indonesia (exact match supaya
@@ -536,13 +818,94 @@ const UI_TRANSLATIONS_ID = {
   'Search Movies, TV Shows & People': 'Cari Film, Serial TV & Orang',
   'People': 'Orang',
   'Type a movie, TV show, or actor name...': 'Ketik judul film, serial TV, atau nama aktor...',
+  'Searching...': 'Mencari...',
+  'Actor / Crew': 'Aktor / Kru',
+
+  // Preferensi Tampilan, Tema, Spoiler-Free & Quick Preview
+  'Display & Language': 'Tampilan & Bahasa',
+  'Language': 'Bahasa',
+  'Theme': 'Tema',
+  'Dark': 'Gelap',
+  'OLED': 'OLED',
+  'Light': 'Terang',
+  'Spoiler-Free Mode': 'Mode Bebas Spoiler',
+  'Blur synopses & hide ratings until clicked': 'Buramkan sinopsis & sembunyikan rating sampai diklik',
+  'Spoiler-free mode enabled': 'Mode bebas spoiler aktif',
+  'Spoiler-free mode disabled': 'Mode bebas spoiler nonaktif',
+  'Quick actions': 'Aksi cepat',
+  'Quick preview': 'Pratinjau cepat',
+  'Quick Preview': 'Pratinjau Cepat',
+  'Loading preview...': 'Memuat pratinjau...',
+  'View Full Details': 'Lihat Detail Lengkap',
+  'Could not load preview right now.': 'Pratinjau belum bisa dimuat sekarang.',
+  'No synopsis available yet.': 'Sinopsis belum tersedia.',
+  'Movie': 'Film',
+  'TV Show': 'Serial TV',
+
+  // Toast & Notifikasi
+  'Added to Watchlist': 'Ditambahkan ke Watchlist',
+  'Removed from Watchlist': 'Dihapus dari Watchlist',
+  'Marked as watched': 'Ditandai sudah ditonton',
+  'Marked as unwatched': 'Ditandai belum ditonton',
+  'Link copied': 'Tautan disalin',
+  'Link copied!': 'Tautan disalin!',
+  'Undo': 'Urungkan',
+  'Today': 'Hari ini',
+  'Tomorrow': 'Besok',
+  'Could not save. Please retry.': 'Gagal menyimpan. Coba lagi.',
+  'Failed to load search results.': 'Gagal memuat hasil pencarian.',
+  'Failed to load genres.': 'Gagal memuat daftar genre.',
 };
+
+// Pola terjemahan dinamis Bahasa Inggris -> Bahasa Indonesia (hanya pola UI resmi Cinevra)
+const UI_DYNAMIC_TRANSLATIONS_ID = [
+  [/^Watched (\d+) of (\d+) titles?$/i, 'Ditonton $1 dari $2 judul'],
+  [/^Watched (\d+) of (\d+)$/i, 'Ditonton $1 dari $2'],
+  [/^Watched (\d+)\s*\/\s*(\d+)$/i, 'Ditonton $1 / $2'],
+  [/^(\d+) of (\d+) watched$/i, '$1 dari $2 ditonton'],
+  [/^(\d+) watched$/i, '$1 ditonton'],
+  [/^(\d+)% watched$/i, '$1% ditonton'],
+  [/^(\d+) episodes?$/i, '$1 episode'],
+  [/^(\d+) seasons?$/i, '$1 musim'],
+  [/^Season (\d+)$/i, 'Musim $1'],
+  [/^Up next:\s*(.+)$/i, 'Berikutnya: $1'],
+  [/^in (\d+) days?$/, 'dalam $1 hari'],
+  [/^In (\d+) days?$/, 'Dalam $1 hari'],
+  [/^(\d+) days? left$/i, '$1 hari lagi'],
+  [/^(\d+) titles?$/i, '$1 judul'],
+  [/^(\d+) items?$/i, '$1 item'],
+  [/^(\d+) results?$/i, '$1 hasil'],
+  [/^(\d+) Genres?$/i, '$1 Genre'],
+  [/^No results for "(.+)"$/, 'Tidak ada hasil untuk "$1"'],
+  [/^See all results for "(.+)"$/, 'Lihat semua hasil untuk "$1"'],
+  [/^Content language set to English$/, 'Bahasa konten diatur ke Inggris'],
+  [/^Content language set to Indonesian$/, 'Bahasa konten diatur ke Indonesia'],
+  [/^Content language set to (.+)$/, 'Bahasa konten diatur ke $1'],
+  [/^Theme set to Dark$/, 'Tema diatur ke Gelap'],
+  [/^Theme set to OLED$/, 'Tema diatur ke OLED'],
+  [/^Theme set to Light$/, 'Tema diatur ke Terang'],
+  [/^Theme set to (.+)$/, 'Tema diatur ke $1'],
+  [/^Movie · (.+)$/, 'Film · $1'],
+  [/^TV Show · (.+)$/, 'Serial TV · $1'],
+  [/^Removed (\d+) titles?$/i, 'Menghapus $1 judul'],
+  [/^Showing (\d+) of (\d+)$/i, 'Menampilkan $1 dari $2'],
+  [/^Page (\d+) of (\d+)$/i, 'Halaman $1 dari $2'],
+];
 
 function translateUiText(text, lang) {
   if (lang !== 'id-ID' || typeof text !== 'string') return text;
   const normalized = text.replace(/\s+/g, ' ').trim();
   if (!normalized) return text;
-  const translated = UI_TRANSLATIONS_ID[normalized];
+  let translated = UI_TRANSLATIONS_ID[normalized];
+  if (!translated) {
+    for (let i = 0; i < UI_DYNAMIC_TRANSLATIONS_ID.length; i += 1) {
+      const [pattern, replacement] = UI_DYNAMIC_TRANSLATIONS_ID[i];
+      if (pattern.test(normalized)) {
+        translated = normalized.replace(pattern, replacement);
+        break;
+      }
+    }
+  }
   if (!translated) return text;
   const leading = /^\s*/.exec(text)[0];
   const trailing = /\s*$/.exec(text)[0];
@@ -838,7 +1201,7 @@ function renderRecentSearchesDropdown(resultsBox) {
  * biar keliatan sistemnya lagi kerja bukannya nge-hang.
  */
 function showSearchLoading(resultsBox) {
-  resultsBox.innerHTML = `<p class="navbar__search-empty">Mencari...</p>`;
+  resultsBox.innerHTML = `<p class="navbar__search-empty">Searching...</p>`;
   resultsBox.classList.add('is-open');
 }
 
@@ -1062,16 +1425,17 @@ function showToast(message, options = {}) {
 
   toast.innerHTML = ''; // kosongkan dulu, siapa tahu toast sebelumnya masih ada tombol aksi
 
+  const activeLang = typeof getPreferredLanguage === 'function' ? getPreferredLanguage() : 'en-US';
   const text = document.createElement('span');
   text.className = 'toast__text';
-  text.textContent = message;
+  text.textContent = translateUiText(message, activeLang);
   toast.appendChild(text);
 
   if (options.actionLabel && typeof options.onAction === 'function') {
     const actionBtn = document.createElement('button');
     actionBtn.type = 'button';
     actionBtn.className = 'toast__action';
-    actionBtn.textContent = options.actionLabel;
+    actionBtn.textContent = translateUiText(options.actionLabel, activeLang);
     actionBtn.addEventListener('click', async () => {
       clearTimeout(toastTimeout);
       toast.classList.remove('is-visible');
@@ -1464,13 +1828,317 @@ function openCardActionMenu(card, trigger, item, watchBtn) {
     }
   });
 
+  const previewItemBtn = document.createElement('button');
+  previewItemBtn.type = 'button';
+  previewItemBtn.className = 'movie-card__menu-item';
+  previewItemBtn.setAttribute('role', 'menuitem');
+  previewItemBtn.innerHTML =
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg><span>Quick preview</span>';
+  previewItemBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    closeActiveCardMenu({ restoreFocus: false });
+    openQuickPreviewModal(savedItem, watchBtn);
+  });
+
   menu.appendChild(listBtn);
   menu.appendChild(watchedBtn);
+  menu.appendChild(previewItemBtn);
 
   card.classList.add('is-menu-open');
   card.appendChild(menu);
   trigger.setAttribute('aria-expanded', 'true');
   activeCardMenu = { card, trigger, menu };
+}
+
+/**
+ * Cari trailer YouTube terbaik dari response videos TMDB (prioritas Trailer resmi).
+ */
+function pickQuickPreviewTrailer(videosData) {
+  const list = (videosData && Array.isArray(videosData.results)) ? videosData.results : [];
+  const youtubeVideos = list.filter((v) => v && v.site === 'YouTube' && v.key);
+  if (youtubeVideos.length === 0) return null;
+  return (
+    youtubeVideos.find((v) => v.type === 'Trailer' && v.official) ||
+    youtubeVideos.find((v) => v.type === 'Trailer') ||
+    youtubeVideos.find((v) => v.type === 'Teaser') ||
+    youtubeVideos[0]
+  );
+}
+
+/**
+ * Modal pratinjau cepat (Quick Preview) ala Netflix untuk kartu film/TV:
+ * menampilkan backdrop, trailer inline, sinopsis, genre, tombol Watchlist,
+ * Save to list, dan tombol ke halaman detail tanpa harus pindah halaman dulu.
+ */
+async function openQuickPreviewModal(item, sourceWatchBtn) {
+  if (!item || !item.id || typeof createDialog !== 'function') return;
+
+  const mediaType = item.type === 'tv' ? 'tv' : 'movie';
+  const detailUrl = `detail.html?id=${item.id}&type=${mediaType}`;
+  const dialog = createDialog('dialog--quick-preview');
+
+  const body = document.createElement('div');
+  body.className = 'quick-preview';
+
+  // Media header (backdrop + slot trailer)
+  const media = document.createElement('div');
+  media.className = 'quick-preview__media';
+
+  const mediaImg = document.createElement('img');
+  mediaImg.className = 'quick-preview__backdrop';
+  mediaImg.alt = item.title || '';
+  const initialPoster = item.posterPath && typeof getImageUrl === 'function' ? getImageUrl(item.posterPath, 'poster') : null;
+  if (initialPoster) {
+    mediaImg.src = initialPoster;
+    mediaImg.classList.add('quick-preview__backdrop--poster');
+    attachImageFallback(mediaImg);
+  }
+  media.appendChild(mediaImg);
+
+  const badge = document.createElement('span');
+  badge.className = 'quick-preview__badge';
+  badge.textContent = mediaType === 'tv' ? 'TV Show' : 'Movie';
+  media.appendChild(badge);
+
+  const trailerSlot = document.createElement('div');
+  trailerSlot.className = 'quick-preview__trailer';
+  trailerSlot.hidden = true;
+  media.appendChild(trailerSlot);
+
+  body.appendChild(media);
+
+  // Konten teks & aksi
+  const content = document.createElement('div');
+  content.className = 'quick-preview__content';
+
+  const titleEl = document.createElement('h2');
+  titleEl.className = 'quick-preview__title';
+  titleEl.textContent = item.title || '';
+  content.appendChild(titleEl);
+
+  const taglineEl = document.createElement('p');
+  taglineEl.className = 'quick-preview__tagline';
+  taglineEl.hidden = true;
+  content.appendChild(taglineEl);
+
+  const metaRow = document.createElement('div');
+  metaRow.className = 'quick-preview__meta';
+
+  const ratingSpan = document.createElement('span');
+  ratingSpan.className = 'quick-preview__rating';
+  ratingSpan.innerHTML =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>';
+  ratingSpan.appendChild(document.createTextNode(formatRating(item.rating)));
+  metaRow.appendChild(ratingSpan);
+
+  const yearSpan = document.createElement('span');
+  yearSpan.className = 'quick-preview__year';
+  yearSpan.textContent = item.year || '-';
+  metaRow.appendChild(yearSpan);
+
+  const runtimeSpan = document.createElement('span');
+  runtimeSpan.className = 'quick-preview__runtime';
+  runtimeSpan.hidden = true;
+  metaRow.appendChild(runtimeSpan);
+
+  content.appendChild(metaRow);
+
+  const genresEl = document.createElement('div');
+  genresEl.className = 'quick-preview__genres';
+  content.appendChild(genresEl);
+
+  const overviewEl = document.createElement('p');
+  overviewEl.className = 'quick-preview__overview quick-preview__overview--loading';
+  overviewEl.textContent = 'Loading preview...';
+  content.appendChild(overviewEl);
+
+  const actions = document.createElement('div');
+  actions.className = 'quick-preview__actions';
+
+  const detailLink = document.createElement('a');
+  detailLink.className = 'btn btn--primary';
+  detailLink.href = detailUrl;
+  detailLink.textContent = 'View Full Details';
+  actions.appendChild(detailLink);
+
+  const trailerBtn = document.createElement('button');
+  trailerBtn.type = 'button';
+  trailerBtn.className = 'btn btn--outline';
+  trailerBtn.textContent = 'Watch Trailer';
+  trailerBtn.hidden = true;
+  actions.appendChild(trailerBtn);
+
+  const cloudNotReady = typeof CinevraCloud !== 'undefined' && CinevraCloud.state().phase !== 'ready';
+  const watchToggleBtn = document.createElement('button');
+  watchToggleBtn.type = 'button';
+  watchToggleBtn.className = 'btn btn--ghost';
+  watchToggleBtn.disabled = cloudNotReady;
+  const syncWatchButton = () => {
+    const saved = typeof isInWatchlist === 'function' && isInWatchlist(item.id, mediaType);
+    watchToggleBtn.textContent = saved ? 'In Watchlist' : 'Add to Watchlist';
+    watchToggleBtn.setAttribute('aria-pressed', String(saved));
+    watchToggleBtn.classList.toggle('is-active', saved);
+    if (sourceWatchBtn) {
+      sourceWatchBtn.classList.toggle('is-active', saved);
+      sourceWatchBtn.setAttribute('aria-pressed', String(saved));
+    }
+  };
+  syncWatchButton();
+  watchToggleBtn.addEventListener('click', async () => {
+    watchToggleBtn.disabled = true;
+    try {
+      await toggleWatchlist({
+        id: item.id,
+        type: mediaType,
+        title: item.title,
+        posterPath: item.posterPath || null,
+        rating: item.rating || 0,
+        year: item.year || '-',
+      });
+      syncWatchButton();
+    } finally {
+      watchToggleBtn.disabled = false;
+    }
+  });
+  actions.appendChild(watchToggleBtn);
+
+  const listBtn = document.createElement('button');
+  listBtn.type = 'button';
+  listBtn.className = 'btn btn--ghost';
+  listBtn.disabled = cloudNotReady;
+  listBtn.textContent = 'Save to list';
+  listBtn.addEventListener('click', () => {
+    if (typeof openListPicker === 'function') {
+      openListPicker(
+        {
+          id: item.id,
+          type: mediaType,
+          title: item.title,
+          posterPath: item.posterPath || null,
+          rating: item.rating || 0,
+          year: item.year || '-',
+        },
+        () => syncWatchButton()
+      );
+    }
+  });
+  actions.appendChild(listBtn);
+
+  content.appendChild(actions);
+  body.appendChild(content);
+
+  dialog.appendChild(body);
+  dialog.appendChild(buildDialogCloseButton(dialog));
+
+  // Hentikan trailer saat modal ditutup supaya audio tidak tetap jalan
+  dialog.addEventListener('close', () => {
+    trailerSlot.innerHTML = '';
+    trailerSlot.hidden = true;
+  });
+
+  dialog.showModal();
+
+  // Ambil detail lengkap + trailer dari TMDB secara paralel (otomatis pakai cache sessionStorage)
+  const fetchDetailFn = mediaType === 'tv'
+    ? (typeof fetchTVDetails === 'function' ? fetchTVDetails : null)
+    : (typeof fetchMovieDetails === 'function' ? fetchMovieDetails : null);
+  const fetchVideosFn = mediaType === 'tv'
+    ? (typeof fetchTVVideos === 'function' ? fetchTVVideos : null)
+    : (typeof fetchMovieVideos === 'function' ? fetchMovieVideos : null);
+
+  if (!fetchDetailFn) {
+    overviewEl.classList.remove('quick-preview__overview--loading');
+    overviewEl.textContent = 'No synopsis available yet.';
+    return;
+  }
+
+  try {
+    const [detailResult, videosResult] = await Promise.allSettled([
+      fetchDetailFn(item.id),
+      fetchVideosFn ? fetchVideosFn(item.id) : Promise.resolve(null),
+    ]);
+
+    if (!dialog.open) return;
+
+    if (detailResult.status === 'fulfilled' && detailResult.value) {
+      const details = detailResult.value;
+      const fullTitle = mediaType === 'tv' ? details.name : details.title;
+      if (fullTitle) titleEl.textContent = fullTitle;
+
+      const backdropUrl = details.backdrop_path && typeof getImageUrl === 'function'
+        ? getImageUrl(details.backdrop_path, 'backdropSmall')
+        : null;
+      if (backdropUrl) {
+        mediaImg.src = backdropUrl;
+        mediaImg.classList.remove('quick-preview__backdrop--poster');
+      }
+
+      if (details.tagline) {
+        taglineEl.textContent = details.tagline;
+        taglineEl.hidden = false;
+      }
+
+      if (details.vote_average) {
+        ratingSpan.innerHTML =
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>';
+        ratingSpan.appendChild(document.createTextNode(formatRating(details.vote_average)));
+      }
+
+      const rawDate = mediaType === 'tv' ? details.first_air_date : details.release_date;
+      if (rawDate) yearSpan.textContent = formatYear(rawDate);
+
+      if (mediaType === 'movie' && details.runtime) {
+        runtimeSpan.textContent = formatRuntime(details.runtime);
+        runtimeSpan.hidden = false;
+      } else if (mediaType === 'tv' && details.number_of_seasons) {
+        const count = details.number_of_seasons;
+        runtimeSpan.textContent = `${count} ${count === 1 ? 'season' : 'seasons'}`;
+        runtimeSpan.hidden = false;
+      }
+
+      genresEl.innerHTML = '';
+      (details.genres || []).slice(0, 4).forEach((g) => {
+        const pill = document.createElement('span');
+        pill.className = 'quick-preview__genre';
+        pill.textContent = g.name;
+        genresEl.appendChild(pill);
+      });
+
+      overviewEl.classList.remove('quick-preview__overview--loading');
+      overviewEl.textContent = (details.overview && details.overview.trim()) || 'No synopsis available yet.';
+    } else {
+      overviewEl.classList.remove('quick-preview__overview--loading');
+      overviewEl.textContent = 'Could not load preview right now.';
+    }
+
+    const trailer = videosResult.status === 'fulfilled' ? pickQuickPreviewTrailer(videosResult.value) : null;
+    if (trailer && trailer.key) {
+      trailerBtn.hidden = false;
+      let playing = false;
+      trailerBtn.addEventListener('click', () => {
+        playing = !playing;
+        if (playing) {
+          trailerSlot.innerHTML = '';
+          const iframe = document.createElement('iframe');
+          iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(trailer.key)}?autoplay=1&rel=0`;
+          iframe.title = `${titleEl.textContent} Trailer`;
+          iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
+          iframe.allowFullscreen = true;
+          trailerSlot.appendChild(iframe);
+          trailerSlot.hidden = false;
+          trailerBtn.textContent = 'Hide Trailer';
+        } else {
+          trailerSlot.innerHTML = '';
+          trailerSlot.hidden = true;
+          trailerBtn.textContent = 'Watch Trailer';
+        }
+      });
+    }
+  } catch (error) {
+    if (!dialog.open) return;
+    overviewEl.classList.remove('quick-preview__overview--loading');
+    overviewEl.textContent = 'Could not load preview right now.';
+  }
 }
 
 function createMovieCard(item) {
@@ -1509,6 +2177,15 @@ function createMovieCard(item) {
   }
 
   posterWrap.appendChild(posterLink);
+
+  const previewBtn = document.createElement('button');
+  previewBtn.type = 'button';
+  previewBtn.className = 'movie-card__preview-btn';
+  previewBtn.setAttribute('aria-label', `Quick preview for ${item.title}`);
+  previewBtn.title = 'Quick preview';
+  previewBtn.innerHTML =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+  posterWrap.appendChild(previewBtn);
 
   const ratingBadge = document.createElement('span');
   ratingBadge.className = 'movie-card__rating';
@@ -1570,6 +2247,12 @@ function createMovieCard(item) {
     watchBtn.classList.toggle('is-active', nowActive);
     watchBtn.setAttribute('aria-pressed', String(nowActive));
     playWatchBtnPop(watchBtn);
+  });
+
+  previewBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const { metaText, ...savedItem } = item;
+    openQuickPreviewModal(savedItem, watchBtn);
   });
 
   moreBtn.addEventListener('click', (event) => {
@@ -2033,6 +2716,8 @@ document.addEventListener('DOMContentLoaded', () => {
   initNavbarSearch();
   initMobileSearchToggle();
   initSearchShortcut();
+  initNavbarPreferences();
+  initSpoilerFreeReveal();
   initLanguageToggle();
   initUiLanguage();
   initScrollReveal();

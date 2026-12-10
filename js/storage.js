@@ -16,6 +16,9 @@ const LISTS_MAX = 20;
 const WATCH_REGION_STORAGE_KEY = 'cinevra_watch_region';
 const CONTENT_LANGUAGE_STORAGE_KEY = 'cinevra_content_language';
 const SUPPORTED_CONTENT_LANGUAGES = ['en-US', 'id-ID'];
+const THEME_STORAGE_KEY = 'cinevra_theme';
+const SUPPORTED_THEMES = ['dark', 'oled', 'light'];
+const SPOILER_FREE_STORAGE_KEY = 'cinevra_spoiler_free';
 
 /* =========================================================
    WATCHLIST (localStorage)
@@ -581,3 +584,90 @@ function setPreferredLanguage(lang) {
 
   return lang;
 }
+
+/* =========================================================
+   TEMA TAMPILAN (dark / oled / light) & MODE SPOILER-FREE
+   Disimpan di localStorage dan diterapkan seawal mungkin ke
+   <html data-theme="..." data-spoiler-free="true"> supaya
+   tampilan langsung sesuai preferensi user tanpa kedip.
+   ========================================================= */
+
+function getPreferredTheme() {
+  try {
+    const raw = localStorage.getItem(THEME_STORAGE_KEY);
+    return SUPPORTED_THEMES.includes(raw) ? raw : 'dark';
+  } catch (error) {
+    return 'dark';
+  }
+}
+
+function applyThemePreference(theme) {
+  const safeTheme = SUPPORTED_THEMES.includes(theme) ? theme : 'dark';
+  if (typeof document !== 'undefined' && document && document.documentElement) {
+    if (typeof document.documentElement.setAttribute === 'function') {
+      document.documentElement.setAttribute('data-theme', safeTheme);
+    }
+    if (typeof document.querySelector === 'function') {
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme && typeof metaTheme.setAttribute === 'function') {
+        const colors = { dark: '#0b0b0e', oled: '#000000', light: '#f6f4ef' };
+        metaTheme.setAttribute('content', colors[safeTheme]);
+      }
+    }
+  }
+  return safeTheme;
+}
+
+function setPreferredTheme(theme) {
+  if (typeof theme !== 'string' || !SUPPORTED_THEMES.includes(theme)) {
+    return null;
+  }
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch (error) {
+    return null;
+  }
+  applyThemePreference(theme);
+  if (typeof window !== 'undefined' && window && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+    window.dispatchEvent(new CustomEvent('theme:change', { detail: theme }));
+  }
+  return theme;
+}
+
+function isSpoilerFreeEnabled() {
+  try {
+    return localStorage.getItem(SPOILER_FREE_STORAGE_KEY) === 'true';
+  } catch (error) {
+    return false;
+  }
+}
+
+function applySpoilerFreePreference(enabled) {
+  const active = Boolean(enabled);
+  if (typeof document !== 'undefined' && document && document.documentElement) {
+    if (active && typeof document.documentElement.setAttribute === 'function') {
+      document.documentElement.setAttribute('data-spoiler-free', 'true');
+    } else if (!active && typeof document.documentElement.removeAttribute === 'function') {
+      document.documentElement.removeAttribute('data-spoiler-free');
+    }
+  }
+  return active;
+}
+
+function setSpoilerFreeEnabled(enabled) {
+  const active = Boolean(enabled);
+  try {
+    localStorage.setItem(SPOILER_FREE_STORAGE_KEY, active ? 'true' : 'false');
+  } catch (error) {
+    return null;
+  }
+  applySpoilerFreePreference(active);
+  if (typeof window !== 'undefined' && window && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+    window.dispatchEvent(new CustomEvent('spoilerFree:change', { detail: active }));
+  }
+  return active;
+}
+
+// Terapkan tema dan mode spoiler-free seawal mungkin begitu storage.js dimuat
+applyThemePreference(getPreferredTheme());
+applySpoilerFreePreference(isSpoilerFreeEnabled());

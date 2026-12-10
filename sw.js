@@ -9,7 +9,7 @@
    - Supabase (*.supabase.co) & request non-GET: JANGAN pernah di-cache
    ========================================================= */
 
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 const SHELL_CACHE = `cinevra-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `cinevra-runtime-${CACHE_VERSION}`;
 const IMAGE_CACHE = `cinevra-tmdb-img-${CACHE_VERSION}`;

@@ -33,6 +33,23 @@
   background: linear-gradient(0deg, var(--bg) 0%, rgba(10,10,13,0.85) 45%, rgba(10,10,13,0.55) 100%);
 }
 
+html[data-theme="oled"] .detail-hero__backdrop::after {
+  background: linear-gradient(0deg, #000000 0%, rgba(0,0,0,0.88) 45%, rgba(0,0,0,0.58) 100%);
+}
+
+html[data-theme="light"] .detail-hero__backdrop::after {
+  background: linear-gradient(0deg, var(--bg) 0%, rgba(246,244,239,0.88) 45%, rgba(246,244,239,0.5) 100%);
+}
+
+html[data-theme="light"] .detail-hero__back {
+  background: rgba(255, 255, 255, 0.82);
+  color: var(--text-primary);
+}
+
+html[data-theme="light"] .detail-hero__back:hover {
+  background: rgba(255, 255, 255, 0.96);
+}
+
 .detail-hero__back {
   position: absolute;
   top: 20px;
