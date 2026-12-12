@@ -297,73 +297,14 @@ function initLanguageToggle() {
   footerLinks.appendChild(buildLanguageToggleGroup());
 }
 
-let activePrefsMenu = null;
-
-function closeNavbarPreferences({ restoreFocus = false } = {}) {
-  if (!activePrefsMenu) return;
-  const { wrap, trigger, panel } = activePrefsMenu;
-  activePrefsMenu = null;
-
-  wrap.classList.remove('is-open');
-  panel.hidden = true;
-  trigger.setAttribute('aria-expanded', 'false');
-  if (restoreFocus && typeof trigger.focus === 'function') {
-    trigger.focus();
-  }
-}
-
 /**
- * Tombol preferensi tampilan & bahasa di navbar (EN|ID, Theme Dark/OLED/Light,
- * dan Spoiler-Free Mode) dalam satu popover rapi dengan tombol tutup X.
+ * Bangun blok kontrol preferensi (Language EN|ID, Theme Dark/OLED/Light,
+ * dan Spoiler-Free Mode) yang dipasang di dalam dropdown Akun & drawer mobile,
+ * sehingga navbar utama tetap bersih tanpa tombol setting terpisah.
  */
-function initNavbarPreferences() {
-  const navbar = document.querySelector('.navbar');
-  if (!navbar || navbar.querySelector('.navbar__prefs')) return;
-
-  const wrap = document.createElement('div');
-  wrap.className = 'navbar__prefs';
-
-  const trigger = document.createElement('button');
-  trigger.type = 'button';
-  trigger.id = 'navPrefsBtn';
-  trigger.className = 'navbar__prefs-btn';
-  trigger.setAttribute('aria-haspopup', 'true');
-  trigger.setAttribute('aria-expanded', 'false');
-  trigger.setAttribute('aria-controls', 'navPrefsPanel');
-  trigger.setAttribute('aria-label', 'Display & Language');
-  trigger.title = 'Display & Language';
-  trigger.innerHTML =
-    '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>';
-
-  const panel = document.createElement('div');
-  panel.id = 'navPrefsPanel';
-  panel.className = 'navbar__prefs-panel';
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-label', 'Display & Language');
-  panel.hidden = true;
-
-  // Header + tombol tutup X
-  const header = document.createElement('div');
-  header.className = 'navbar__prefs-header';
-
-  const title = document.createElement('span');
-  title.className = 'navbar__prefs-title';
-  title.textContent = 'Display & Language';
-
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'navbar__prefs-close';
-  closeBtn.setAttribute('aria-label', 'Close preferences');
-  closeBtn.innerHTML =
-    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
-  closeBtn.addEventListener('click', (event) => {
-    event.stopPropagation();
-    closeNavbarPreferences({ restoreFocus: true });
-  });
-
-  header.appendChild(title);
-  header.appendChild(closeBtn);
-  panel.appendChild(header);
+function buildPreferencesControls() {
+  const block = document.createElement('div');
+  block.className = 'prefs-block';
 
   // Baris 1: Bahasa EN | ID
   const langRow = document.createElement('div');
@@ -373,7 +314,7 @@ function initNavbarPreferences() {
   langLabel.textContent = 'Language';
   langRow.appendChild(langLabel);
   langRow.appendChild(buildLanguageToggleGroup());
-  panel.appendChild(langRow);
+  block.appendChild(langRow);
 
   // Baris 2: Tema (Dark / OLED / Light)
   const themeSection = document.createElement('div');
@@ -403,10 +344,18 @@ function initNavbarPreferences() {
     btn.setAttribute('data-theme-choice', id);
     btn.setAttribute('aria-pressed', String(isActive));
 
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (event) => {
+      event.stopPropagation();
       if (typeof setPreferredTheme === 'function') {
         const saved = setPreferredTheme(id);
         if (!saved) return;
+      }
+      if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+        document.querySelectorAll('.prefs-segmented__btn').forEach((itemBtn) => {
+          const selected = itemBtn.getAttribute('data-theme-choice') === id;
+          itemBtn.classList.toggle('is-active', selected);
+          itemBtn.setAttribute('aria-pressed', String(selected));
+        });
       }
       themeGroup.querySelectorAll('.prefs-segmented__btn').forEach((itemBtn) => {
         const selected = itemBtn === btn;
@@ -423,7 +372,7 @@ function initNavbarPreferences() {
 
   themeSection.appendChild(themeLabel);
   themeSection.appendChild(themeGroup);
-  panel.appendChild(themeSection);
+  block.appendChild(themeSection);
 
   // Baris 3: Spoiler-Free Mode
   const spoilerLabel = document.createElement('label');
@@ -444,7 +393,7 @@ function initNavbarPreferences() {
   spoilerSwitch.className = 'prefs-switch';
   const spoilerInput = document.createElement('input');
   spoilerInput.type = 'checkbox';
-  spoilerInput.id = 'spoilerFreeToggle';
+  spoilerInput.className = 'prefs-spoiler-input';
   spoilerInput.checked = typeof isSpoilerFreeEnabled === 'function' ? isSpoilerFreeEnabled() : false;
   const spoilerTrack = document.createElement('span');
   spoilerTrack.className = 'prefs-switch__track';
@@ -458,6 +407,9 @@ function initNavbarPreferences() {
       setSpoilerFreeEnabled(enabled);
     }
     if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+      document.querySelectorAll('.prefs-spoiler-input').forEach((cb) => {
+        cb.checked = enabled;
+      });
       document.querySelectorAll('[data-spoiler-revealed]').forEach((el) => {
         el.removeAttribute('data-spoiler-revealed');
       });
@@ -469,55 +421,42 @@ function initNavbarPreferences() {
 
   spoilerLabel.appendChild(spoilerCopy);
   spoilerLabel.appendChild(spoilerSwitch);
-  panel.appendChild(spoilerLabel);
+  block.appendChild(spoilerLabel);
 
-  wrap.appendChild(trigger);
-  wrap.appendChild(panel);
+  return block;
+}
 
-  const mobileActions = navbar.querySelector('.navbar__mobile-actions');
-  const accountSlot = navbar.querySelector('#accountSlot');
-  if (mobileActions && mobileActions.parentNode === navbar) {
-    navbar.insertBefore(wrap, mobileActions);
-  } else if (accountSlot && accountSlot.parentNode === navbar) {
-    navbar.insertBefore(wrap, accountSlot);
-  } else {
-    navbar.appendChild(wrap);
+if (typeof window !== 'undefined') {
+  window.buildPreferencesControls = buildPreferencesControls;
+}
+
+/**
+ * Pasang kontrol Display & Language di dalam dropdown Akun (desktop) dan
+ * di bagian bawah drawer menu mobile, tanpa menambah tombol baru di navbar.
+ */
+function initNavbarPreferences() {
+  if (typeof document === 'undefined') return;
+
+  // Isi slot preferensi di dropdown Akun jika sudah di-mount oleh cloud-store.js
+  const accountPrefs = document.querySelector('[data-account-prefs]');
+  if (accountPrefs && !accountPrefs.querySelector('.prefs-block')) {
+    accountPrefs.appendChild(buildPreferencesControls());
   }
 
-  trigger.addEventListener('click', (event) => {
-    event.stopPropagation();
-    const opening = panel.hidden;
-    if (!opening) {
-      closeNavbarPreferences({ restoreFocus: false });
-      return;
-    }
-    if (typeof closeActiveCardMenu === 'function') closeActiveCardMenu();
-    if (typeof closeMobileMenu === 'function') closeMobileMenu();
-    if (typeof closeMobileSearch === 'function') closeMobileSearch();
+  // Di layar mobile (#accountSlot disembunyikan), tampilkan rapi di bawah drawer menu
+  const navLinks = document.querySelector('.navbar__links');
+  if (navLinks && !navLinks.querySelector('.navbar__prefs-mobile')) {
+    const mobileWrap = document.createElement('div');
+    mobileWrap.className = 'navbar__prefs-mobile';
 
-    panel.hidden = false;
-    wrap.classList.add('is-open');
-    trigger.setAttribute('aria-expanded', 'true');
-    activePrefsMenu = { wrap, trigger, panel };
-  });
+    const mobileTitle = document.createElement('span');
+    mobileTitle.className = 'navbar__prefs-mobile-title';
+    mobileTitle.textContent = 'Display & Language';
 
-  panel.addEventListener('click', (event) => {
-    event.stopPropagation();
-  });
-
-  document.addEventListener('click', (event) => {
-    if (!activePrefsMenu) return;
-    if (!wrap.contains(event.target)) {
-      closeNavbarPreferences({ restoreFocus: false });
-    }
-  });
-
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && activePrefsMenu) {
-      event.preventDefault();
-      closeNavbarPreferences({ restoreFocus: true });
-    }
-  });
+    mobileWrap.appendChild(mobileTitle);
+    mobileWrap.appendChild(buildPreferencesControls());
+    navLinks.appendChild(mobileWrap);
+  }
 }
 
 const SPOILER_MASK_SELECTORS = [
@@ -822,6 +761,7 @@ const UI_TRANSLATIONS_ID = {
   'Actor / Crew': 'Aktor / Kru',
 
   // Preferensi Tampilan, Tema, Spoiler-Free & Quick Preview
+  'Account & Display': 'Akun & Tampilan',
   'Display & Language': 'Tampilan & Bahasa',
   'Language': 'Bahasa',
   'Theme': 'Tema',

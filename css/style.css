@@ -151,7 +151,7 @@ html[data-theme="light"] .hero__nav:hover {
   background: rgba(255, 255, 255, 0.96);
 }
 
-html[data-theme="light"] .navbar__prefs-panel,
+html[data-theme="light"] .navbar__account-panel,
 html[data-theme="light"] .navbar__search-results,
 html[data-theme="light"] .movie-card__menu {
   box-shadow: 0 18px 36px rgba(23, 22, 20, 0.14);
@@ -1229,87 +1229,9 @@ input:focus-visible {
     display: none;
   }
 
-  .navbar__prefs-btn {
-    width: 44px;
-    height: 44px;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: none;
-    color: var(--text-primary);
-  }
-
-  .navbar__prefs-btn:hover,
-  .navbar__prefs.is-open .navbar__prefs-btn {
-    border: none;
-    background: var(--surface);
-  }
-
-  .navbar__prefs-panel {
-    position: fixed;
-    top: 66px;
-    right: 16px;
-    left: auto;
-    width: min(320px, calc(100vw - 32px));
-  }
-
 }
 
-@media (max-width: 420px) {
-  .navbar__surprise-btn,
-  .navbar__prefs-btn,
-  .navbar__mobile-search-btn,
-  .navbar__toggle {
-    width: 38px;
-    height: 38px;
-    min-width: 38px;
-  }
-}
-
-/* ---------- NAVBAR PREFERENCES (EN/ID, THEME, SPOILER-FREE) ---------- */
-.navbar__prefs {
-  position: relative;
-  flex-shrink: 0;
-}
-
-.navbar__prefs-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: color 300ms ease, border-color 300ms ease, background 300ms ease, box-shadow 300ms ease;
-}
-
-.navbar__prefs-btn:hover,
-.navbar__prefs.is-open .navbar__prefs-btn {
-  color: var(--accent-gold-soft);
-  border-color: var(--accent-gold);
-  background: rgba(227, 179, 65, 0.12);
-}
-
-.navbar__prefs-panel {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  z-index: 140;
-  width: 296px;
-  max-width: calc(100vw - 24px);
-  padding: 14px;
-  border-radius: var(--radius-md);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.48);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  animation: prefsPanelIn 320ms cubic-bezier(0.25, 0.8, 0.25, 1);
-}
-
+/* ---------- PREFERENCES CONTROLS (di dalam dropdown Akun & drawer mobile) ---------- */
 @keyframes prefsPanelIn {
   from {
     opacity: 0;
@@ -1321,38 +1243,35 @@ input:focus-visible {
   }
 }
 
-.navbar__prefs-header {
+.prefs-block {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-bottom: 10px;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.navbar__account-prefs {
+  padding: 12px 4px;
+  margin: 4px 0;
+  border-top: 1px solid var(--border-soft);
   border-bottom: 1px solid var(--border-soft);
 }
 
-.navbar__prefs-title {
-  font-size: 13px;
+.navbar__account-prefs:last-child {
+  border-bottom: none;
+  padding-bottom: 4px;
+  margin-bottom: 0;
+}
+
+.navbar__prefs-mobile {
+  display: none;
+}
+
+.navbar__prefs-mobile-title {
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--text-primary);
-}
-
-.navbar__prefs-close {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-secondary);
-  transition: color var(--transition), border-color var(--transition), background var(--transition);
-}
-
-.navbar__prefs-close:hover {
-  color: var(--text-primary);
-  border-color: var(--text-muted);
-  background: var(--surface-hover);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
 .navbar__prefs-row {
@@ -1491,19 +1410,20 @@ html[data-theme="light"] .prefs-switch input:checked + .prefs-switch__track::aft
 
 /* ---------- DROPDOWN FILTER ---------- */
 .navbar__account { position: relative; flex: 0 0 40px; }
-.navbar__account-trigger { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 50%; color: var(--accent-gold-soft); cursor: pointer; list-style: none; transition: background 180ms ease, border-color 180ms ease; }
+.navbar__account-trigger { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 50%; background: transparent; color: var(--accent-gold-soft); cursor: pointer; list-style: none; transition: background 240ms ease, border-color 240ms ease; }
 .navbar__account-menu .navbar__account-trigger { background: rgba(227, 179, 65, 0.1); border-color: rgba(227, 179, 65, 0.45); font-size: 15px; font-weight: 600; }
+.navbar__account-menu--guest .navbar__account-trigger { background: transparent; border-color: var(--border); }
 .navbar__account-menu.is-open .navbar__account-trigger { border-color: var(--accent-gold); background: rgba(227, 179, 65, 0.18); }
 .navbar__account-trigger::-webkit-details-marker { display: none; }
 .navbar__account-trigger:hover { background: var(--surface); border-color: var(--accent-gold); }
 .navbar__account-trigger:focus-visible { outline: 2px solid var(--accent-gold); outline-offset: 3px; }
-.navbar__account-panel { position: absolute; z-index: 5; top: calc(100% + 12px); right: 0; width: min(264px, calc(100vw - 32px)); display: grid; gap: 4px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-elevated); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.25); }
+.navbar__account-panel { position: absolute; z-index: 140; top: calc(100% + 12px); right: 0; width: min(296px, calc(100vw - 32px)); display: grid; gap: 4px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-elevated); box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45); animation: prefsPanelIn 320ms cubic-bezier(0.25, 0.8, 0.25, 1); }
 .navbar__account-panel[hidden] { display: none; }
-.navbar__account-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border-soft); }
-.navbar__account-panel span { padding: 4px 8px; color: var(--text-secondary); font-size: 13px; overflow-wrap: anywhere; min-width: 0; }
-.navbar__account-panel a, .navbar__account-panel button { text-align: left; min-height: 44px; padding: 10px 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-primary); font: inherit; }
-.navbar__account-panel a:hover, .navbar__account-panel button:hover { background: var(--surface-hover); }
-.navbar__account-panel .navbar__account-close { flex: 0 0 32px; width: 32px; height: 32px; min-height: 32px; padding: 0; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%; color: var(--text-secondary); cursor: pointer; }
+.navbar__account-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border-soft); }
+.navbar__account-head > span { padding: 2px 4px; color: var(--text-secondary); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.navbar__account-panel > a, .navbar__account-panel > button { text-align: left; min-height: 42px; padding: 9px 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 500; transition: background var(--transition), color var(--transition); }
+.navbar__account-panel > a:hover, .navbar__account-panel > button:hover { background: var(--surface-hover); }
+.navbar__account-panel .navbar__account-close { flex: 0 0 30px; width: 30px; height: 30px; min-height: 30px; padding: 0; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%; background: transparent; color: var(--text-secondary); cursor: pointer; transition: color var(--transition), border-color var(--transition), background var(--transition); }
 .navbar__account-panel .navbar__account-close:hover { color: var(--text-primary); border-color: var(--text-muted); background: var(--surface-hover); }
 .navbar__account-panel .navbar__account-close:focus-visible { outline: 2px solid var(--accent-gold); outline-offset: 2px; }
 .navbar__links .navbar__account-mobile { display: none; }
@@ -1530,6 +1450,14 @@ body[data-library-state="loading"] main[data-personal-library], body[data-librar
   }
   .navbar__links .navbar__account-mobile::after {
     display: none;
+  }
+  .navbar__prefs-mobile {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 8px;
+    padding: 12px 12px 6px;
+    border-top: 1px solid var(--border);
   }
   .navbar__links { max-height: calc(100vh - 100px); max-height: calc(100dvh - 100px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border) var(--bg-elevated); }
 }

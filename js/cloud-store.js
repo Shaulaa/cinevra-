@@ -315,32 +315,49 @@
     const slot = document.getElementById('accountSlot');
     if (slot) {
       slot.replaceChildren();
-      if (!state.user) {
-        const link = document.createElement('a'); link.href = 'account.html'; link.className = 'navbar__account-trigger'; link.setAttribute('aria-label', 'Sign in');
-        link.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>';
-        slot.append(link);
+      const menu = document.createElement('div');
+      menu.className = state.user ? 'navbar__account-menu' : 'navbar__account-menu navbar__account-menu--guest';
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'navbar__account-trigger';
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.setAttribute('aria-controls', 'accountDropdown');
+      if (state.user) {
+        trigger.setAttribute('aria-label', 'Account menu');
+        trigger.textContent = (state.user.email || 'A').slice(0, 1).toUpperCase();
       } else {
-        const menu = document.createElement('div'); menu.className = 'navbar__account-menu';
-        const trigger = document.createElement('button'); trigger.type = 'button'; trigger.className = 'navbar__account-trigger'; trigger.setAttribute('aria-label', 'Account menu'); trigger.textContent = (state.user.email || 'A').slice(0, 1).toUpperCase();
-        trigger.setAttribute('aria-expanded', 'false'); trigger.setAttribute('aria-controls', 'accountDropdown');
-        const panel = document.createElement('div'); panel.className = 'navbar__account-panel'; panel.id = 'accountDropdown'; panel.hidden = true;
-        trigger.addEventListener('click', () => {
-          panel.hidden = !panel.hidden;
-          trigger.setAttribute('aria-expanded', String(!panel.hidden));
-          menu.classList.toggle('is-open', !panel.hidden);
-        });
-        const head = document.createElement('div'); head.className = 'navbar__account-head';
-        const email = document.createElement('span'); email.textContent = state.user.email || 'Your account';
-        const closeBtn = document.createElement('button'); closeBtn.type = 'button'; closeBtn.className = 'navbar__account-close'; closeBtn.setAttribute('aria-label', 'Close account menu');
-        closeBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
-        closeBtn.addEventListener('click', () => closeAccountMenu(true));
-        head.append(email, closeBtn);
-        const link = document.createElement('a'); link.href = 'account.html'; link.textContent = 'My account';
+        trigger.setAttribute('aria-label', 'Account & Display');
+        trigger.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>';
+      }
+      const panel = document.createElement('div'); panel.className = 'navbar__account-panel'; panel.id = 'accountDropdown'; panel.hidden = true;
+      trigger.addEventListener('click', () => {
+        panel.hidden = !panel.hidden;
+        trigger.setAttribute('aria-expanded', String(!panel.hidden));
+        menu.classList.toggle('is-open', !panel.hidden);
+      });
+      const head = document.createElement('div'); head.className = 'navbar__account-head';
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = state.user ? (state.user.email || 'Your account') : 'Account & Display';
+      const closeBtn = document.createElement('button'); closeBtn.type = 'button'; closeBtn.className = 'navbar__account-close'; closeBtn.setAttribute('aria-label', 'Close account menu');
+      closeBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+      closeBtn.addEventListener('click', () => closeAccountMenu(true));
+      head.append(titleSpan, closeBtn);
+      const link = document.createElement('a'); link.href = 'account.html'; link.textContent = state.user ? 'My account' : 'Sign in';
+      const prefsHost = document.createElement('div');
+      prefsHost.className = 'navbar__account-prefs';
+      prefsHost.setAttribute('data-account-prefs', '');
+      if (typeof root.buildPreferencesControls === 'function') {
+        prefsHost.append(root.buildPreferencesControls());
+      }
+      if (state.user) {
         const out = document.createElement('button'); out.type = 'button'; out.textContent = 'Sign out';
         out.setAttribute('data-account-signout', '');
         out.addEventListener('click', async () => { out.disabled = true; const { error } = await client.auth.signOut({ scope: 'local' }); if (error) { out.disabled = false; showToast('Could not sign out. Please retry.'); } });
-        panel.append(head, link, out); menu.append(trigger, panel); slot.append(menu);
+        panel.append(head, link, prefsHost, out);
+      } else {
+        panel.append(head, link, prefsHost);
       }
+      menu.append(trigger, panel); slot.append(menu);
     }
     let banner = document.getElementById('libraryBanner');
     if (!banner) { banner = document.createElement('div'); banner.id = 'libraryBanner'; banner.className = 'library-banner'; banner.setAttribute('role', 'status'); document.querySelector('.navbar')?.after(banner); }

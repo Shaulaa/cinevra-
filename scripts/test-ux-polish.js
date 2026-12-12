@@ -179,11 +179,18 @@ function createHarness() {
 
   const navbar = createMockElement('header');
   navbar.className = 'navbar';
+  const navLinks = createMockElement('nav');
+  navLinks.className = 'navbar__links';
   const mobileActions = createMockElement('div');
   mobileActions.className = 'navbar__mobile-actions';
   const accountSlot = createMockElement('div');
   accountSlot.className = 'navbar__account';
   accountSlot.setAttribute('id', 'accountSlot');
+  const accountPrefs = createMockElement('div');
+  accountPrefs.className = 'navbar__account-prefs';
+  accountPrefs.setAttribute('data-account-prefs', '');
+  accountSlot.appendChild(accountPrefs);
+  navbar.appendChild(navLinks);
   navbar.appendChild(mobileActions);
   navbar.appendChild(accountSlot);
 
@@ -339,71 +346,47 @@ function createHarness() {
     assert.equal(ratingClick.stopped, true);
   }
 
-  // 2. Navbar Preferences popover (open, X close, Escape, outside click, Theme, Spoiler-Free, EN/ID sync)
+  // 2. Preferences tucked inside Account dropdown & mobile menu (no extra standalone navbar button)
   {
     const h = createHarness();
     h.context.initLanguageToggle();
     h.context.initNavbarPreferences();
     // Idempotent
     h.context.initNavbarPreferences();
-    assert.equal(h.navbar.querySelectorAll('.navbar__prefs').length, 1);
+    const accountPrefs = h.navbar.querySelector('.navbar__account-prefs');
+    const mobilePrefs = h.navbar.querySelector('.navbar__prefs-mobile');
+    assert.equal(h.navbar.querySelectorAll('.navbar__prefs-btn').length, 0, 'Must not inject standalone settings button into main navbar');
+    assert.equal(accountPrefs.querySelectorAll('.prefs-block').length, 1);
+    assert.equal(h.navbar.querySelectorAll('.navbar__prefs-mobile').length, 1);
 
-    const trigger = h.navbar.querySelector('.navbar__prefs-btn');
-    const panel = h.navbar.querySelector('.navbar__prefs-panel');
-    const closeBtn = h.navbar.querySelector('.navbar__prefs-close');
-    assert.ok(trigger && panel && closeBtn);
-    assert.equal(panel.hidden, true);
-
-    // Open
-    await trigger.dispatch('click');
-    assert.equal(panel.hidden, false);
-    assert.equal(trigger.getAttribute('aria-expanded'), 'true');
-
-    // Close via X button restores focus
-    trigger.focused = false;
-    await closeBtn.dispatch('click');
-    assert.equal(panel.hidden, true);
-    assert.equal(trigger.getAttribute('aria-expanded'), 'false');
-    assert.equal(trigger.focused, true);
-
-    // Open and close via Escape restores focus
-    await trigger.dispatch('click');
-    trigger.focused = false;
-    const esc = await h.document.dispatch('keydown', { key: 'Escape' });
-    assert.equal(esc.defaultPrevented, true);
-    assert.equal(panel.hidden, true);
-    assert.equal(trigger.focused, true);
-
-    // Open and close via outside click
-    await trigger.dispatch('click');
-    await h.document.dispatch('click', { target: createMockElement('div') });
-    assert.equal(panel.hidden, true);
-
-    // Switch theme inside popover
-    await trigger.dispatch('click');
-    const themeBtns = panel.querySelectorAll('.prefs-segmented__btn');
+    // Switch theme inside account dropdown syncs both desktop dropdown and mobile drawer
+    const themeBtns = accountPrefs.querySelectorAll('.prefs-segmented__btn');
+    const mobileThemeBtns = mobilePrefs.querySelectorAll('.prefs-segmented__btn');
     assert.equal(themeBtns.length, 3);
     await themeBtns[1].dispatch('click'); // OLED
     assert.equal(h.context.getPreferredTheme(), 'oled');
     assert.equal(themeBtns[1].getAttribute('aria-pressed'), 'true');
     assert.equal(themeBtns[0].getAttribute('aria-pressed'), 'false');
+    assert.equal(mobileThemeBtns[1].getAttribute('aria-pressed'), 'true');
 
-    // Toggle spoiler-free inside popover clears revealed markers
+    // Toggle spoiler-free inside account dropdown clears revealed markers & syncs mobile switch
     const revealedEl = createMockElement('p');
     revealedEl.className = 'hero__overview';
     revealedEl.setAttribute('data-spoiler-revealed', 'true');
     h.bodyEl.appendChild(revealedEl);
 
-    const spoilerCheckbox = panel.querySelector('#spoilerFreeToggle');
+    const spoilerCheckbox = accountPrefs.querySelector('.prefs-spoiler-input');
+    const mobileSpoilerCheckbox = mobilePrefs.querySelector('.prefs-spoiler-input');
     spoilerCheckbox.checked = true;
     await spoilerCheckbox.dispatch('change');
     assert.equal(h.context.isSpoilerFreeEnabled(), true);
+    assert.equal(mobileSpoilerCheckbox.checked, true);
     assert.equal(revealedEl.getAttribute('data-spoiler-revealed'), null);
 
-    // Switch EN -> ID from navbar popover syncs footer toggle & reloads
-    const navLangBtns = panel.querySelectorAll('.lang-toggle__btn');
+    // Switch EN -> ID from account dropdown syncs footer toggle & reloads
+    const accountLangBtns = accountPrefs.querySelectorAll('.lang-toggle__btn');
     const footerLangBtns = h.footerLinks.querySelectorAll('.lang-toggle__btn');
-    await navLangBtns[1].dispatch('click');
+    await accountLangBtns[1].dispatch('click');
     assert.equal(h.context.getPreferredLanguage(), 'id-ID');
     assert.equal(footerLangBtns[1].classList.contains('is-active'), true);
     assert.equal(h.getReloadCount(), 1);
