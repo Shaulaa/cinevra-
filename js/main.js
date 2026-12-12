@@ -629,6 +629,7 @@ const UI_TRANSLATIONS_ID = {
   'Similar': 'Serupa',
   'Recommendations': 'Rekomendasi',
   'Where to Watch': 'Tempat Menonton',
+  'Where to watch': 'Tempat menonton',
   'My rating and notes': 'Rating dan catatan saya',
   'Episode tracker': 'Pelacak episode',
   'Mark entire season watched': 'Tandai semua episode ditonton',
@@ -639,8 +640,61 @@ const UI_TRANSLATIONS_ID = {
   'Biography': 'Biografi',
   'Known For': 'Dikenal Lewat',
   'Current': 'Sedang dibuka',
+  'Director': 'Sutradara',
+  'Creator': 'Kreator',
+  'Writers': 'Penulis',
+  'Stars': 'Pemeran Utama',
+  'Seasons': 'Musim',
+  'Episodes': 'Episode',
+  'Network': 'Jaringan',
+  'Budget': 'Anggaran',
+  'Revenue': 'Pendapatan',
+  'Released': 'Dirilis',
+  'Returning Series': 'Masih Berlanjut',
+  'Ended': 'Tamat',
+  'In Production': 'Dalam Produksi',
+  'Post Production': 'Pasca Produksi',
+  'Planned': 'Direncanakan',
+  'Canceled': 'Dibatalkan',
+  'No synopsis available.': 'Sinopsis tidak tersedia.',
+  'No synopsis available for this title.': 'Sinopsis belum tersedia untuk judul ini.',
+  'No description available yet.': 'Deskripsi belum tersedia.',
+  'Cast data is not available.': 'Data pemeran tidak tersedia.',
+  'No similar titles found.': 'Tidak ada judul serupa ditemukan.',
+  'No recommendations for this title yet.': 'Belum ada rekomendasi untuk judul ini.',
+  'Load More Reviews': 'Muat Ulasan Lainnya',
+  'Read more': 'Baca selengkapnya',
+  'Show less': 'Sembunyikan',
+  'Free': 'Gratis',
+  'Free (with ads)': 'Gratis (dengan iklan)',
+  'Rent': 'Sewa',
+  'Buy': 'Beli',
+  'Link copied to clipboard': 'Tautan disalin ke clipboard',
+  'Default streaming region saved': 'Wilayah streaming bawaan disimpan',
 
-  // Kartu Film & Dialog
+  // Genre TMDB (fallback kalau ada genre yang belum diterjemahkan TMDB)
+  'Action': 'Aksi',
+  'Adventure': 'Petualangan',
+  'Animation': 'Animasi',
+  'Comedy': 'Komedi',
+  'Crime': 'Kejahatan',
+  'Documentary': 'Dokumenter',
+  'Family': 'Keluarga',
+  'Fantasy': 'Fantasi',
+  'History': 'Sejarah',
+  'Horror': 'Horor',
+  'Music': 'Musik',
+  'Mystery': 'Misteri',
+  'Romance': 'Romantis',
+  'Science Fiction': 'Fiksi Ilmiah',
+  'Sci-Fi': 'Fiksi Ilmiah',
+  'TV Movie': 'Film TV',
+  'War': 'Perang',
+  'Action & Adventure': 'Aksi & Petualangan',
+  'Sci-Fi & Fantasy': 'Fiksi Ilmiah & Fantasi',
+  'War & Politics': 'Perang & Politik',
+
+  // Kartu Film & Dialog (termasuk Surprise Me & Image Export)
   'Save to list': 'Simpan ke daftar',
   'Save to list...': 'Simpan ke daftar...',
   'Mark as watched': 'Tandai sudah ditonton',
@@ -656,6 +710,41 @@ const UI_TRANSLATIONS_ID = {
   'Duration': 'Durasi',
   'Minimum rating': 'Rating minimum',
   'Skip titles I already marked as watched': 'Lewati judul yang sudah saya tandai ditonton',
+  'Both': 'Keduanya',
+  'Any length': 'Bebas durasi',
+  'Up to 90 min': 'Maksimal 90 mnt',
+  'Up to 2 hours': 'Maksimal 2 jam',
+  'Up to 2.5 hours': 'Maksimal 2,5 jam',
+  'Any rating': 'Semua rating',
+  '6 and up': '6 ke atas',
+  '7 and up': '7 ke atas',
+  '8 and up': '8 ke atas',
+  'Pick as many as you like, a title only needs to match one.': 'Pilih sebanyak yang kamu mau, cukup cocok salah satu.',
+  'For TV shows the duration is the length of one episode.': 'Untuk serial TV, durasi adalah panjang satu episode.',
+  'Date night': 'Malam romantis',
+  'Something short': 'Tontonan singkat',
+  'Family night': 'Nonton keluarga',
+  'Mind-bending': 'Bikin mikir',
+  'Scary night': 'Malam horor',
+  'Binge-worthy': 'Wajib maraton',
+  'Tonight, how about…': 'Malam ini, gimana kalau…',
+  'Picking...': 'Memilih...',
+  'Change filters': 'Ubah filter',
+  'Try another': 'Coba lainnya',
+  'Hide trailer': 'Sembunyikan trailer',
+  'No trailer': 'Tidak ada trailer',
+  'Not on streaming services we know of yet.': 'Belum tersedia di layanan streaming yang kami ketahui.',
+  'Could not load streaming info.': 'Gagal memuat info streaming.',
+  'Nothing matched these filters. Try loosening them a bit.': 'Tidak ada yang cocok dengan filter ini. Coba longgarkan sedikit.',
+  'No more new matches for these filters. Try loosening them a bit.': 'Tidak ada lagi hasil baru untuk filter ini. Coba longgarkan sedikit.',
+  'Could not reach TMDB, please try again.': 'Tidak dapat menghubungi TMDB, silakan coba lagi.',
+  'Minimal': 'Minimalis',
+  'Detailed': 'Detail',
+  'Collage': 'Kolase',
+  'Landscape': 'Lanskap',
+  'Portrait': 'Potret',
+  'Square': 'Persegi',
+  'Poster showcase': 'Etalase poster',
 
   // Watchlist, Lists & Roulette
   'My Watchlist': 'Watchlist Saya',
@@ -830,6 +919,12 @@ const UI_DYNAMIC_TRANSLATIONS_ID = [
   [/^Removed (\d+) titles?$/i, 'Menghapus $1 judul'],
   [/^Showing (\d+) of (\d+)$/i, 'Menampilkan $1 dari $2'],
   [/^Page (\d+) of (\d+)$/i, 'Halaman $1 dari $2'],
+  [/^(\d+)h (\d+)m$/, '$1j $2m'],
+  [/^(\d+)m$/, '$1 mnt'],
+  [/^In (\d+) Lists?$/i, 'Di $1 Daftar'],
+  [/^Matches your pick:\s*(.+)$/, 'Cocok dengan pilihanmu: $1'],
+  [/^Stream in (.+)$/, 'Streaming di $1'],
+  [/^Rent or buy in (.+)$/, 'Sewa atau beli di $1'],
 ];
 
 function translateUiText(text, lang) {
@@ -869,6 +964,11 @@ function translateSubtreeToId(rootNode) {
     if (typeof node.placeholder === 'string' && node.placeholder) {
       const nextPlaceholder = translateUiText(node.placeholder, 'id-ID');
       if (nextPlaceholder !== node.placeholder) node.placeholder = nextPlaceholder;
+    }
+
+    if (typeof node.title === 'string' && node.title) {
+      const nextTitle = translateUiText(node.title, 'id-ID');
+      if (nextTitle !== node.title) node.title = nextTitle;
     }
 
     const children = node.childNodes || node.children || [];
@@ -1915,7 +2015,8 @@ async function openQuickPreviewModal(item, sourceWatchBtn) {
   watchToggleBtn.disabled = cloudNotReady;
   const syncWatchButton = () => {
     const saved = typeof isInWatchlist === 'function' && isInWatchlist(item.id, mediaType);
-    watchToggleBtn.textContent = saved ? 'In Watchlist' : 'Add to Watchlist';
+    const activeLang = typeof getPreferredLanguage === 'function' ? getPreferredLanguage() : 'en-US';
+    watchToggleBtn.textContent = translateUiText(saved ? 'In Watchlist' : 'Add to Watchlist', activeLang);
     watchToggleBtn.setAttribute('aria-pressed', String(saved));
     watchToggleBtn.classList.toggle('is-active', saved);
     if (sourceWatchBtn) {
@@ -1977,6 +2078,9 @@ async function openQuickPreviewModal(item, sourceWatchBtn) {
   });
 
   dialog.showModal();
+  if (typeof getPreferredLanguage === 'function' && getPreferredLanguage() === 'id-ID') {
+    translateSubtreeToId(dialog);
+  }
 
   // Ambil detail lengkap + trailer dari TMDB secara paralel (otomatis pakai cache sessionStorage)
   const fetchDetailFn = mediaType === 'tv'
@@ -2072,12 +2176,21 @@ async function openQuickPreviewModal(item, sourceWatchBtn) {
           trailerSlot.hidden = true;
           trailerBtn.textContent = 'Watch Trailer';
         }
+        if (typeof getPreferredLanguage === 'function' && getPreferredLanguage() === 'id-ID') {
+          translateSubtreeToId(trailerBtn);
+        }
       });
+    }
+    if (typeof getPreferredLanguage === 'function' && getPreferredLanguage() === 'id-ID') {
+      translateSubtreeToId(dialog);
     }
   } catch (error) {
     if (!dialog.open) return;
     overviewEl.classList.remove('quick-preview__overview--loading');
     overviewEl.textContent = 'Could not load preview right now.';
+    if (typeof getPreferredLanguage === 'function' && getPreferredLanguage() === 'id-ID') {
+      translateSubtreeToId(dialog);
+    }
   }
 }
 

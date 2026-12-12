@@ -717,7 +717,7 @@ function buildReviewCard(review) {
     toggleBtn.textContent = 'Read more';
     toggleBtn.addEventListener('click', () => {
       const stillClamped = content.classList.toggle('is-clamped');
-      toggleBtn.textContent = stillClamped ? 'Read more' : 'Sembunyikan';
+      toggleBtn.textContent = stillClamped ? 'Read more' : 'Show less';
     });
     card.appendChild(toggleBtn);
   }

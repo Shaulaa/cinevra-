@@ -281,8 +281,34 @@ function fetchMovieCredits(id) {
   return tmdbFetch(`/movie/${id}/credits`);
 }
 
+/**
+ * Ambil daftar video/trailer sesuai bahasa user; kalau bahasa non-Inggris
+ * tidak punya video YouTube di TMDB, fallback ke en-US supaya tombol
+ * Watch Trailer tetap muncul di halaman detail & Quick Preview.
+ */
+async function fetchVideosWithEnglishFallback(endpoint) {
+  const activeLang = typeof getPreferredLanguage === 'function' ? getPreferredLanguage() : 'en-US';
+  const videos = await tmdbFetch(endpoint);
+  const hasYoutube = Boolean(
+    videos &&
+    Array.isArray(videos.results) &&
+    videos.results.some((v) => v && v.site === 'YouTube' && v.key)
+  );
+  if (activeLang !== 'en-US' && !hasYoutube) {
+    try {
+      const fallback = await tmdbFetch(endpoint, { language: 'en-US' });
+      if (fallback && Array.isArray(fallback.results) && fallback.results.length > 0) {
+        return fallback;
+      }
+    } catch (error) {
+      // biarkan fallback diam-diam ke data awal
+    }
+  }
+  return videos;
+}
+
 function fetchMovieVideos(id) {
-  return tmdbFetch(`/movie/${id}/videos`);
+  return fetchVideosWithEnglishFallback(`/movie/${id}/videos`);
 }
 
 /**
@@ -393,7 +419,7 @@ function fetchTVCredits(id) {
 }
 
 function fetchTVVideos(id) {
-  return tmdbFetch(`/tv/${id}/videos`);
+  return fetchVideosWithEnglishFallback(`/tv/${id}/videos`);
 }
 
 function fetchTVImages(id) {

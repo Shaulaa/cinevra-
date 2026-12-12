@@ -403,6 +403,15 @@ function createHarness() {
     assert.equal(h.context.translateUiText('No results for "Dune"', 'id-ID'), 'Tidak ada hasil untuk "Dune"');
     assert.equal(h.context.translateUiText('Added to Watchlist', 'id-ID'), 'Ditambahkan ke Watchlist');
     assert.equal(h.context.translateUiText('Display & Language', 'id-ID'), 'Tampilan & Bahasa');
+    assert.equal(h.context.translateUiText('2h 46m', 'id-ID'), '2j 46m');
+    assert.equal(h.context.translateUiText('95m', 'id-ID'), '95 mnt');
+    assert.equal(h.context.translateUiText('In 2 Lists', 'id-ID'), 'Di 2 Daftar');
+    assert.equal(h.context.translateUiText('Science Fiction', 'id-ID'), 'Fiksi Ilmiah');
+    assert.equal(h.context.translateUiText('Matches your pick: Drama, Sci-Fi', 'id-ID'), 'Cocok dengan pilihanmu: Drama, Sci-Fi');
+    assert.equal(h.context.translateUiText('Stream in Indonesia', 'id-ID'), 'Streaming di Indonesia');
+    assert.equal(h.context.translateUiText('View Full Details', 'id-ID'), 'Lihat Detail Lengkap');
+    assert.equal(h.context.translateUiText('Change filters', 'id-ID'), 'Ubah filter');
+    assert.equal(h.context.translateUiText('Director', 'id-ID'), 'Sutradara');
     assert.equal(h.context.translateUiText('Interstellar', 'id-ID'), 'Interstellar');
     // EN remains untouched
     assert.equal(h.context.translateUiText('Watched 3 of 12 titles', 'en-US'), 'Watched 3 of 12 titles');
