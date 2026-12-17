@@ -10,7 +10,10 @@
     const add = (table, key, row) => rows.set(`${table}:${key}`, { table, row });
     data.cinevra_watchlist.forEach((item, index) => add('watchlist_items', itemKey(item), { media_type: item.type, tmdb_id: item.id, payload: item, position: index }));
     for (const list of data.cinevra_lists) {
-      add('custom_lists', list.id, { id: list.id, name: list.name, ranked: Boolean(list.ranked) });
+      const row = { id: list.id, name: list.name, ranked: Boolean(list.ranked) };
+      if (list.description) row.description = String(list.description).trim().slice(0, 200);
+      if (list.coverPath) row.cover_path = list.coverPath;
+      add('custom_lists', list.id, row);
       list.items.forEach((item, index) => add('custom_list_items', `${list.id}:${itemKey(item)}`, { list_id: list.id, media_type: item.type, tmdb_id: item.id, payload: item, position: index }));
     }
     for (const [key, record] of Object.entries(data.cinevra_personal)) {
@@ -99,6 +102,8 @@
         const items = sortByPosition(response[2].data.filter(item => item.list_id === row.id)).map(item => item.payload);
         const list = { id: row.id, name: row.name, items };
         if (row.ranked) list.ranked = true;
+        if (typeof row.description === 'string' && row.description.trim()) list.description = row.description.trim();
+        if (typeof row.cover_path === 'string' && row.cover_path.trim()) list.coverPath = row.cover_path.trim();
         return list;
       });
       for (const row of response[3].data) data.cinevra_personal[`${row.media_type}:${row.tmdb_id}`] = { rating: row.rating || '', watchedOn: row.watched_on ? String(row.watched_on).slice(0, 10) : '', note: row.note, item: row.item, episodes: [] };

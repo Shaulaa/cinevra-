@@ -69,8 +69,17 @@ function buildDialogCloseButton(dialog) {
  *   onSubmit     - dipanggil dengan nama, return teks error kalau gagal
  *                  atau kosong kalau berhasil (dialog ditutup)
  */
-function openNameDialog({ title, initial = '', confirmLabel = 'Save', onSubmit }) {
-  const dialog = createDialog('dialog--small');
+function openNameDialog({
+  title,
+  initial = '',
+  confirmLabel = 'Save',
+  showMeta = false,
+  initialDescription = '',
+  initialCoverPath = '',
+  coverCandidates = [],
+  onSubmit,
+}) {
+  const dialog = createDialog(showMeta ? 'dialog--list-edit' : 'dialog--small');
 
   const form = document.createElement('form');
   form.className = 'dialog__body';
@@ -91,6 +100,95 @@ function openNameDialog({ title, initial = '', confirmLabel = 'Save', onSubmit }
   field.appendChild(label);
   field.appendChild(input);
   form.appendChild(field);
+
+  let descInput = null;
+  let selectedCoverPath = typeof initialCoverPath === 'string' ? initialCoverPath : '';
+
+  if (showMeta) {
+    const descField = document.createElement('label');
+    descField.className = 'dialog__field';
+    const descLabel = document.createElement('span');
+    descLabel.className = 'dialog__label';
+    descLabel.textContent = 'Description (optional)';
+    descInput = document.createElement('textarea');
+    descInput.className = 'dialog__input dialog__textarea';
+    descInput.rows = 3;
+    descInput.maxLength = typeof LIST_DESCRIPTION_MAX_LENGTH === 'number' ? LIST_DESCRIPTION_MAX_LENGTH : 200;
+    descInput.placeholder = 'Short note about this collection...';
+    descInput.value = initialDescription || '';
+    descField.appendChild(descLabel);
+    descField.appendChild(descInput);
+    form.appendChild(descField);
+
+    const uniquePosters = [];
+    const seenPosters = new Set();
+    (Array.isArray(coverCandidates) ? coverCandidates : []).forEach((item) => {
+      if (!item || typeof item.posterPath !== 'string' || !item.posterPath || seenPosters.has(item.posterPath)) return;
+      seenPosters.add(item.posterPath);
+      uniquePosters.push(item);
+    });
+
+    if (uniquePosters.length > 0) {
+      const coverSection = document.createElement('div');
+      coverSection.className = 'dialog__field';
+      const coverLabel = document.createElement('span');
+      coverLabel.className = 'dialog__label';
+      coverLabel.textContent = 'Cover banner';
+
+      const coverGrid = document.createElement('div');
+      coverGrid.className = 'cover-picker';
+      coverGrid.setAttribute('role', 'radiogroup');
+      coverGrid.setAttribute('aria-label', 'Cover banner');
+
+      const updateSelection = () => {
+        coverGrid.querySelectorAll('.cover-picker__option').forEach((btn) => {
+          const active = btn.getAttribute('data-cover-path') === selectedCoverPath;
+          btn.classList.toggle('is-selected', active);
+          btn.setAttribute('aria-checked', String(active));
+        });
+      };
+
+      const noneBtn = document.createElement('button');
+      noneBtn.type = 'button';
+      noneBtn.className = 'cover-picker__option cover-picker__option--none';
+      noneBtn.setAttribute('role', 'radio');
+      noneBtn.setAttribute('data-cover-path', '');
+      noneBtn.textContent = 'None';
+      noneBtn.addEventListener('click', () => {
+        selectedCoverPath = '';
+        updateSelection();
+      });
+      coverGrid.appendChild(noneBtn);
+
+      uniquePosters.slice(0, 12).forEach((item) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cover-picker__option';
+        btn.setAttribute('role', 'radio');
+        btn.setAttribute('data-cover-path', item.posterPath);
+        btn.setAttribute('aria-label', `Use ${item.title} as cover`);
+        btn.title = item.title || '';
+        const imgUrl = typeof getImageUrl === 'function' ? getImageUrl(item.posterPath, 'posterTiny') : '';
+        if (imgUrl) {
+          const img = document.createElement('img');
+          img.src = imgUrl;
+          img.alt = '';
+          img.loading = 'lazy';
+          btn.appendChild(img);
+        }
+        btn.addEventListener('click', () => {
+          selectedCoverPath = item.posterPath;
+          updateSelection();
+        });
+        coverGrid.appendChild(btn);
+      });
+
+      updateSelection();
+      coverSection.appendChild(coverLabel);
+      coverSection.appendChild(coverGrid);
+      form.appendChild(coverSection);
+    }
+  }
 
   const errorEl = document.createElement('p');
   errorEl.className = 'dialog__error';
@@ -117,7 +215,12 @@ function openNameDialog({ title, initial = '', confirmLabel = 'Save', onSubmit }
     event.preventDefault();
     confirmBtn.disabled = true;
     let error;
-    try { error = await onSubmit(input.value); }
+    try {
+      error = await onSubmit(input.value, {
+        description: descInput ? descInput.value : undefined,
+        coverPath: showMeta ? selectedCoverPath : undefined,
+      });
+    }
     catch (failure) { error = failure.message || 'Could not save. Please retry.'; }
     finally { confirmBtn.disabled = false; }
     if (error) {

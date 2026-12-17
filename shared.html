@@ -118,17 +118,21 @@
 
     <!-- ================= SHARED LIST HEADER ================= -->
     <div class="shared-header" id="sharedHeader" hidden>
-      <h1 class="page-title" id="sharedTitle">Loading...</h1>
-      <p class="page-subtitle" id="sharedMeta"></p>
-      <p class="shared-description" id="sharedDescription" hidden></p>
-      <button class="btn btn--primary" id="importListBtn" hidden>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="7 10 12 15 17 10"></polyline>
-          <line x1="12" y1="15" x2="12" y2="3"></line>
-        </svg>
-        Save to My Lists
-      </button>
+      <div class="shared-header__banner" id="sharedBanner" hidden aria-hidden="true"></div>
+      <div class="shared-header__inner">
+        <div class="shared-header__cover" id="sharedCover" hidden></div>
+        <h1 class="page-title" id="sharedTitle">Loading...</h1>
+        <p class="page-subtitle" id="sharedMeta"></p>
+        <p class="shared-description" id="sharedDescription" hidden></p>
+        <button class="btn btn--primary" id="importListBtn" hidden>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          Save to My Lists
+        </button>
+      </div>
     </div>
 
     <!-- ================= GRID ================= -->

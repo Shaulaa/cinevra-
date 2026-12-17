@@ -50,7 +50,17 @@ async function generateListImage(list, template = 'minimal') {
     drawImageText(ctx, list.description, 60, headingY + (lines - 1) * 62 + 56, landscape ? 480 : canvas.width - 120, 32, landscape ? 3 : 2);
   }
 
-  const items = list.items.slice(0, layout.limit);
+  const rawItems = list.items.slice(0, layout.limit);
+  // jika user memilih poster cover kustom pada list non-ranked, jadikan poster utama pertama di gambar
+  let items = rawItems;
+  if (list.coverPath && !list.ranked && (template === 'minimal' || template === 'collage')) {
+    const coverIdx = rawItems.findIndex(it => it && it.posterPath === list.coverPath);
+    if (coverIdx > 0) {
+      items = [rawItems[coverIdx], ...rawItems.slice(0, coverIdx), ...rawItems.slice(coverIdx + 1)];
+    } else if (coverIdx === -1) {
+      items = [{ title: list.name, posterPath: list.coverPath }, ...rawItems].slice(0, layout.limit);
+    }
+  }
   const ranked = Boolean(list.ranked);
   if (template === 'minimal') {
     const width = 148, gap = 18;

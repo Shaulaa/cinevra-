@@ -58,6 +58,30 @@ async function init() {
     sharedDescription.hidden = false;
   }
 
+  const sharedBanner = document.getElementById('sharedBanner');
+  const sharedCover = document.getElementById('sharedCover');
+  if (listData.coverPath && sharedHeader && sharedBanner && sharedCover && typeof getImageUrl === 'function') {
+    const coverUrl = getImageUrl(listData.coverPath, 'poster');
+    if (coverUrl) {
+      sharedHeader.classList.add('shared-header--has-cover');
+      sharedBanner.hidden = false;
+      sharedBanner.innerHTML = '';
+      const bgImg = document.createElement('img');
+      bgImg.src = coverUrl;
+      bgImg.alt = '';
+      attachImageFallback(bgImg);
+      sharedBanner.appendChild(bgImg);
+
+      sharedCover.hidden = false;
+      sharedCover.innerHTML = '';
+      const thumbImg = document.createElement('img');
+      thumbImg.src = getImageUrl(listData.coverPath, 'posterSmall') || coverUrl;
+      thumbImg.alt = '';
+      attachImageFallback(thumbImg);
+      sharedCover.appendChild(thumbImg);
+    }
+  }
+
   // Show import button jika localStorage available
   if (importListBtn && typeof localStorage !== 'undefined') {
     try {

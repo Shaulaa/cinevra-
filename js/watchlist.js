@@ -291,8 +291,12 @@ function handleCreateList() {
   openNameDialog({
     title: 'New list',
     confirmLabel: 'Create',
-    onSubmit: async (name) => {
-      const result = await createCustomList(name);
+    showMeta: true,
+    onSubmit: async (name, meta = {}) => {
+      const result = await createCustomList(name, [], {
+        description: meta.description || '',
+        coverPath: meta.coverPath || '',
+      });
       if (result.error) return result.error;
       switchList(result.list.id);
       return null;
@@ -327,12 +331,21 @@ function bindListActions() {
     if (!list) return;
 
     openNameDialog({
-      title: 'Rename list',
+      title: 'Edit list',
       initial: list.name,
+      initialDescription: list.description || '',
+      initialCoverPath: list.coverPath || '',
+      coverCandidates: list.items || [],
+      showMeta: true,
       confirmLabel: 'Save',
-      onSubmit: async (name) => {
-        const result = await renameCustomList(list.id, name);
+      onSubmit: async (name, meta = {}) => {
+        const result = await updateCustomList(list.id, {
+          name,
+          description: meta.description ?? '',
+          coverPath: meta.coverPath ?? '',
+        });
         if (result.error) return result.error;
+        showToast('List updated');
         renderListSwitcher();
         renderWatchlistPage();
         return null;
@@ -575,6 +588,48 @@ function renderWatchlistPage() {
   document.getElementById('listActions').hidden = !customList;
   // status "sudah ditonton" cuma ada di watchlist utama
   document.getElementById('watchlistStatusFilter').hidden = Boolean(customList);
+
+  // tampilkan deskripsi & cover banner kustom bila custom list mengaturnya
+  const headEl = document.getElementById('watchlistHead');
+  const bannerEl = document.getElementById('watchlistBanner');
+  const coverThumbEl = document.getElementById('watchlistCoverThumb');
+  const descEl = document.getElementById('watchlistDescription');
+  const customDesc = customList && typeof customList.description === 'string' ? customList.description.trim() : '';
+  const customCover = customList && typeof customList.coverPath === 'string' ? customList.coverPath.trim() : '';
+
+  if (descEl) {
+    descEl.textContent = customDesc;
+    descEl.hidden = !customDesc;
+  }
+  if (headEl && bannerEl && coverThumbEl) {
+    const coverUrl = customCover && typeof getImageUrl === 'function' ? getImageUrl(customCover, 'poster') : null;
+    if (coverUrl) {
+      headEl.classList.add('watchlist-head--has-cover');
+      bannerEl.hidden = false;
+      bannerEl.innerHTML = '';
+      const bgImg = document.createElement('img');
+      bgImg.src = coverUrl;
+      bgImg.alt = '';
+      bgImg.decoding = 'async';
+      attachImageFallback(bgImg);
+      bannerEl.appendChild(bgImg);
+
+      coverThumbEl.hidden = false;
+      coverThumbEl.innerHTML = '';
+      const thumbImg = document.createElement('img');
+      thumbImg.src = getImageUrl(customCover, 'posterSmall') || coverUrl;
+      thumbImg.alt = '';
+      thumbImg.decoding = 'async';
+      attachImageFallback(thumbImg);
+      coverThumbEl.appendChild(thumbImg);
+    } else {
+      headEl.classList.remove('watchlist-head--has-cover');
+      bannerEl.hidden = true;
+      bannerEl.innerHTML = '';
+      coverThumbEl.hidden = true;
+      coverThumbEl.innerHTML = '';
+    }
+  }
 
   // sinkronkan tombol toggle Ranked list untuk custom list
   const rankedToggle = document.getElementById('rankedListToggle');

@@ -116,10 +116,15 @@
 
   <main id="main-content" class="container" data-personal-library>
 
-    <div class="watchlist-head">
+    <div class="watchlist-head" id="watchlistHead">
+      <div class="watchlist-head__banner" id="watchlistBanner" hidden aria-hidden="true"></div>
       <div class="watchlist-head__text">
-        <h1 class="watchlist-head__title" id="watchlistTitle">My Watchlist</h1>
-        <p class="watchlist-head__subtitle" id="watchlistSubtitle">Movies and TV shows you saved</p>
+        <div class="watchlist-head__cover" id="watchlistCoverThumb" hidden></div>
+        <div class="watchlist-head__copy">
+          <h1 class="watchlist-head__title" id="watchlistTitle">My Watchlist</h1>
+          <p class="watchlist-head__subtitle" id="watchlistSubtitle">Movies and TV shows you saved</p>
+          <p class="watchlist-head__description" id="watchlistDescription" hidden></p>
+        </div>
       </div>
       <div class="watchlist-head__actions">
         <button class="btn btn--primary" id="pickFromListBtn" type="button" disabled>
@@ -143,7 +148,7 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
             <span id="rankedListToggleText">Ranked list</span>
           </button>
-          <button class="btn btn--ghost" id="renameListBtn" type="button">Rename</button>
+          <button class="btn btn--ghost" id="renameListBtn" type="button">Edit list</button>
           <button class="btn btn--ghost" id="deleteListBtn" type="button">Delete list</button>
         </div>
       </div>

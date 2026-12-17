@@ -12,6 +12,7 @@ const RECENT_SEARCHES_KEY = 'cinevra_recent_searches';
 const RECENT_SEARCHES_MAX = 8;
 const LISTS_STORAGE_KEY = 'cinevra_lists';
 const LIST_NAME_MAX_LENGTH = 40;
+const LIST_DESCRIPTION_MAX_LENGTH = 200;
 const LISTS_MAX = 20;
 const WATCH_REGION_STORAGE_KEY = 'cinevra_watch_region';
 const CONTENT_LANGUAGE_STORAGE_KEY = 'cinevra_content_language';
@@ -337,31 +338,71 @@ function validateListName(name, ignoreId) {
   return null;
 }
 
+function normalizeListDescription(description) {
+  if (typeof description !== 'string') return '';
+  return description.trim().slice(0, LIST_DESCRIPTION_MAX_LENGTH);
+}
+
+function normalizeListCoverPath(coverPath) {
+  if (typeof coverPath !== 'string') return '';
+  const trimmed = coverPath.trim();
+  return /^\/[a-zA-Z0-9_-]+\.(jpg|png|webp)$/i.test(trimmed) ? trimmed : '';
+}
+
 /**
  * Membuat daftar baru.
  * @returns {{list: Object}|{error: string}}
  */
-async function createCustomList(name, items = []) {
+async function createCustomList(name, items = [], options = {}) {
   const error = validateListName(name);
   if (error) return { error };
 
+  const description = normalizeListDescription(options && options.description);
+  const coverPath = normalizeListCoverPath(options && options.coverPath);
   const list = {
     id: `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
     name: name.trim(),
     items,
   };
+  if (description) list.description = description;
+  if (coverPath) list.coverPath = coverPath;
   await saveCustomLists([...getCustomLists(), list]);
   return { list };
 }
 
 async function renameCustomList(listId, name) {
-  const error = validateListName(name, listId);
-  if (error) return { error };
+  return await updateCustomList(listId, { name });
+}
 
+/**
+ * Memperbarui nama, deskripsi, dan/atau poster cover sebuah custom list.
+ * @param {string} listId
+ * @param {{ name?: string, description?: string, coverPath?: string }} patch
+ * @returns {{list: Object}|{error: string}}
+ */
+async function updateCustomList(listId, patch = {}) {
   const lists = getCustomLists();
   const list = lists.find((l) => l.id === listId);
   if (!list) return { error: 'That list no longer exists.' };
-  list.name = name.trim();
+
+  if (Object.prototype.hasOwnProperty.call(patch, 'name')) {
+    const error = validateListName(patch.name, listId);
+    if (error) return { error };
+    list.name = patch.name.trim();
+  }
+
+  if (Object.prototype.hasOwnProperty.call(patch, 'description')) {
+    const cleanDesc = normalizeListDescription(patch.description);
+    if (cleanDesc) list.description = cleanDesc;
+    else delete list.description;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(patch, 'coverPath')) {
+    const cleanCover = normalizeListCoverPath(patch.coverPath);
+    if (cleanCover) list.coverPath = cleanCover;
+    else delete list.coverPath;
+  }
+
   await saveCustomLists(lists);
   return { list };
 }
@@ -475,7 +516,10 @@ async function importSharedList(listData) {
     return { error };
   }
   
-  return await createCustomList(candidateName, [...listData.items]);
+  return await createCustomList(candidateName, [...listData.items], {
+    description: listData.description || '',
+    coverPath: listData.coverPath || '',
+  });
 }
 
 /**

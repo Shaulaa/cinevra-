@@ -4229,3 +4229,62 @@ html[data-spoiler-free="true"] [data-spoiler-revealed="true"] {
   filter: none;
   transition: filter 360ms ease;
 }
+
+/* ================= LIST EDIT DIALOG (DESCRIPTION & COVER PICKER) ================= */
+.dialog--list-edit {
+  width: min(94vw, 500px);
+}
+
+.dialog__textarea {
+  resize: vertical;
+  min-height: 76px;
+  line-height: 1.5;
+}
+
+.cover-picker {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 2px 8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.cover-picker__option {
+  position: relative;
+  flex: 0 0 56px;
+  width: 56px;
+  aspect-ratio: 2 / 3;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border);
+  background: var(--surface);
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  transition: border-color 200ms ease, transform 200ms ease, box-shadow 200ms ease;
+}
+
+.cover-picker__option:hover {
+  border-color: var(--text-secondary);
+  transform: translateY(-2px);
+}
+
+.cover-picker__option.is-selected {
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 0 2px rgba(227, 179, 65, 0.28);
+  color: var(--accent-gold-soft);
+}
+
+.cover-picker__option img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cover-picker__option--none {
+  display: grid;
+  place-items: center;
+  border-style: dashed;
+}

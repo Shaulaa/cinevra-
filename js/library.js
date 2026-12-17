@@ -49,6 +49,11 @@ function encodeListToURL(list, baseURL = 'shared.html') {
   if (list.ranked) {
     params.set('r', '1');
   }
+
+  // tambahkan cover poster kustom jika valid TMDB path
+  if (typeof list.coverPath === 'string' && /^\/[a-zA-Z0-9_-]+\.(jpg|png|webp)$/i.test(list.coverPath.trim())) {
+    params.set('c', list.coverPath.trim());
+  }
   
   // di Vercel, pakai route /share/list?... biar preview link (WhatsApp/Discord/X)
   // menampilkan judul, deskripsi, dan poster asli list-nya
@@ -118,6 +123,12 @@ function decodeURLToListData(urlString) {
     const description = params.get('d');
     if (description) {
       result.description = description;
+    }
+
+    // tambahkan coverPath jika valid TMDB poster path
+    const cover = params.get('c');
+    if (cover && /^\/[a-zA-Z0-9_-]+\.(jpg|png|webp)$/i.test(cover.trim())) {
+      result.coverPath = cover.trim();
     }
     
     return result;
