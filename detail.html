@@ -183,6 +183,17 @@
           <label class="personal-form__note">Short note<textarea id="personalNote" rows="3" maxlength="1000" placeholder="What did you think?"></textarea></label>
           <div class="personal-actions"><button class="btn btn--primary" type="submit">Save review</button><button class="btn btn--outline" id="personalClear" type="button">Clear review</button></div>
         </form>
+        <div class="personal-rewatches" id="personalRewatchBlock">
+          <div class="personal-rewatches__head">
+            <span class="personal-rewatches__label">Rewatches</span>
+            <span class="rewatch-badge" id="personalRewatchBadge" hidden></span>
+          </div>
+          <div class="personal-rewatches__controls">
+            <input id="personalRewatchDate" type="date" aria-label="Rewatch date">
+            <button class="btn btn--outline" id="personalRewatchAdd" type="button">Log rewatch</button>
+          </div>
+          <div class="personal-rewatches__list" id="personalRewatchList"></div>
+        </div>
         <p id="personalStatus" role="status"></p>
       </section>
       <section class="personal-panel" id="episodeSection" hidden aria-labelledby="episodeHeading">

@@ -13,6 +13,16 @@ function extractPersonalRuntime(type, details) {
   return Number.isFinite(lastEp) && lastEp > 0 ? Math.round(lastEp) : null;
 }
 
+const MAX_REWATCH_DATES = 50;
+
+function normalizeRewatchDates(dates) {
+  if (!Array.isArray(dates)) return [];
+  return dates
+    .filter(value => typeof value === 'string' && isDiaryDate(value))
+    .slice(0, MAX_REWATCH_DATES)
+    .sort((a, b) => b.localeCompare(a));
+}
+
 function normalizeDiaryItem(item) {
   if (!item || typeof item.title !== 'string' || !item.title.trim()) return null;
   const normalized = {
@@ -23,16 +33,27 @@ function normalizeDiaryItem(item) {
   if (Number.isInteger(item.runtime) && item.runtime > 0 && item.runtime <= 2000) {
     normalized.runtime = item.runtime;
   }
+  const rewatches = normalizeRewatchDates(item.rewatches);
+  if (rewatches.length > 0) {
+    normalized.rewatches = rewatches;
+  }
   return normalized;
 }
 
 function normalizePersonalRecord(record) {
+  const item = normalizeDiaryItem(record?.item);
+  const rewatches = normalizeRewatchDates(
+    Array.isArray(record?.rewatches) && record.rewatches.length > 0
+      ? record.rewatches
+      : item?.rewatches
+  );
   return {
     rating: Number.isInteger(record?.rating) && record.rating >= 1 && record.rating <= 10 ? record.rating : '',
     watchedOn: typeof record?.watchedOn === 'string' ? record.watchedOn : '',
     note: typeof record?.note === 'string' ? record.note.slice(0, 1000) : '',
     episodes: Array.isArray(record?.episodes) ? [...new Set(record.episodes.filter(key => typeof key === 'string' && /^\d+:\d+$/.test(key)))] : [],
-    item: normalizeDiaryItem(record?.item),
+    rewatches,
+    item,
   };
 }
 
@@ -61,7 +82,7 @@ function getDiaryEntries() {
     if (!match || !Number.isSafeInteger(Number(match[2]))) return [];
     const record = normalizePersonalRecord(value);
     record.watchedOn = isDiaryDate(record.watchedOn) ? record.watchedOn : '';
-    if (!record.rating && !record.watchedOn && !record.note.trim()) return [];
+    if (!record.rating && !record.watchedOn && !record.note.trim() && record.rewatches.length === 0) return [];
     return [{ key, type: match[1], id: Number(match[2]), ...record }];
   });
 }
@@ -70,9 +91,47 @@ function savePersonalRecord(type, id, patch) {
   let records;
   try { records = JSON.parse((typeof CinevraCloud !== 'undefined' ? CinevraCloud.read('cinevra_personal') : localStorage.getItem('cinevra_personal'))); } catch { records = {}; }
   if (!records || typeof records !== 'object' || Array.isArray(records)) records = {};
-  records[`${type}:${id}`] = { ...getPersonalRecord(type, id), ...patch };
+  const merged = { ...getPersonalRecord(type, id), ...patch };
+  const cleanRewatches = normalizeRewatchDates(
+    patch && Object.prototype.hasOwnProperty.call(patch, 'rewatches')
+      ? patch.rewatches
+      : merged.rewatches
+  );
+  merged.rewatches = cleanRewatches;
+  if (merged.item && typeof merged.item === 'object') {
+    const nextItem = { ...merged.item };
+    if (cleanRewatches.length > 0) nextItem.rewatches = cleanRewatches;
+    else delete nextItem.rewatches;
+    merged.item = normalizeDiaryItem(nextItem);
+  }
+  records[`${type}:${id}`] = merged;
   if (typeof CinevraCloud !== 'undefined') return CinevraCloud.write('cinevra_personal', JSON.stringify(records));
   localStorage.setItem('cinevra_personal', JSON.stringify(records));
+}
+
+function addRewatchDate(type, id, dateStr, fallbackItem = null) {
+  const safeDate = isDiaryDate(dateStr) ? dateStr : new Date().toISOString().slice(0, 10);
+  const current = getPersonalRecord(type, id);
+  if (current.rewatches.length >= MAX_REWATCH_DATES) {
+    throw new Error(`Maximum ${MAX_REWATCH_DATES} rewatches per title.`);
+  }
+  const nextRewatches = normalizeRewatchDates([...current.rewatches, safeDate]);
+  const nextItem = current.item || normalizeDiaryItem(fallbackItem);
+  return savePersonalRecord(type, id, {
+    rewatches: nextRewatches,
+    ...(nextItem ? { item: { ...nextItem, rewatches: nextRewatches } } : {}),
+  });
+}
+
+function removeRewatchDate(type, id, index) {
+  const current = getPersonalRecord(type, id);
+  if (!Number.isInteger(index) || index < 0 || index >= current.rewatches.length) return;
+  const nextRewatches = current.rewatches.filter((_, idx) => idx !== index);
+  const nextItem = current.item ? { ...current.item, rewatches: nextRewatches } : null;
+  return savePersonalRecord(type, id, {
+    rewatches: nextRewatches,
+    ...(nextItem ? { item: nextItem } : {}),
+  });
 }
 
 function initPersonalDetails(item, details) {
@@ -84,12 +143,67 @@ function initPersonalDetails(item, details) {
   const rating = document.getElementById('personalRating');
   const date = document.getElementById('personalDate');
   const note = document.getElementById('personalNote');
+  const rewatchDate = document.getElementById('personalRewatchDate');
+  const rewatchAddBtn = document.getElementById('personalRewatchAdd');
+  const rewatchList = document.getElementById('personalRewatchList');
+  const rewatchBadge = document.getElementById('personalRewatchBadge');
+  const cloudNotReady = typeof CinevraCloud !== 'undefined' && CinevraCloud.state().phase !== 'ready';
+  if (rewatchDate) {
+    if (!rewatchDate.value) rewatchDate.value = new Date().toISOString().slice(0, 10);
+    if (cloudNotReady) rewatchDate.disabled = true;
+  }
+  if (rewatchAddBtn && cloudNotReady) rewatchAddBtn.disabled = true;
+
   for (let value = 1; value <= 10; value++) rating.add(new Option(`${value} / 10`, value));
+
+  const buildItemMeta = () => normalizeDiaryItem({
+    title: item.title,
+    posterPath: item.posterPath,
+    year: (item.releaseDate || '').slice(0, 4),
+    runtime: extractPersonalRuntime(item.type, details),
+  });
+
+  const renderRewatches = (rewatches) => {
+    if (rewatchBadge) {
+      rewatchBadge.textContent = rewatches.length > 0 ? `Rewatch ${rewatches.length}\u00d7` : '';
+      rewatchBadge.hidden = rewatches.length === 0;
+    }
+    if (!rewatchList) return;
+    rewatchList.replaceChildren();
+    rewatches.forEach((rwDate, idx) => {
+      const chip = document.createElement('span');
+      chip.className = 'rewatch-chip';
+      const label = document.createElement('span');
+      label.textContent = new Intl.DateTimeFormat('en', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${rwDate}T00:00:00Z`));
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'rewatch-chip__remove';
+      removeBtn.setAttribute('aria-label', `Remove rewatch on ${rwDate}`);
+      removeBtn.textContent = '\u00d7';
+      removeBtn.disabled = cloudNotReady;
+      removeBtn.addEventListener('click', async () => {
+        removeBtn.disabled = true;
+        try {
+          await removeRewatchDate(item.type, item.id, idx);
+          populate();
+          status.textContent = 'Rewatch removed';
+        } catch (error) {
+          status.textContent = error.cinevra ? error.message : 'Could not update rewatches. Please try again.';
+        } finally {
+          removeBtn.disabled = false;
+        }
+      });
+      chip.append(label, removeBtn);
+      rewatchList.append(chip);
+    });
+  };
+
   const populate = () => {
     const record = getPersonalRecord(item.type, item.id);
     rating.value = record.rating;
     date.value = record.watchedOn;
     note.value = record.note;
+    renderRewatches(record.rewatches || []);
   };
   populate();
   if (typeof window !== 'undefined' && window.location?.hash === '#personalSection') {
@@ -97,17 +211,37 @@ function initPersonalDetails(item, details) {
     rating.focus({ preventScroll: true });
   }
   const status = document.getElementById('personalStatus');
+  if (rewatchAddBtn && rewatchDate) {
+    rewatchAddBtn.addEventListener('click', async () => {
+      const chosen = rewatchDate.value || new Date().toISOString().slice(0, 10);
+      if (!isDiaryDate(chosen)) {
+        status.textContent = 'Pick a valid rewatch date.';
+        return;
+      }
+      rewatchAddBtn.disabled = true;
+      try {
+        await addRewatchDate(item.type, item.id, chosen, buildItemMeta());
+        populate();
+        status.textContent = 'Rewatch logged';
+        if (typeof showToast === 'function') showToast('Rewatch logged');
+      } catch (error) {
+        status.textContent = error.cinevra ? error.message : (error.message || 'Could not log rewatch.');
+      } finally {
+        rewatchAddBtn.disabled = false;
+      }
+    });
+  }
   form.addEventListener('submit', async event => {
     event.preventDefault();
     try {
+      const existing = getPersonalRecord(item.type, item.id);
+      const itemMeta = buildItemMeta();
       await savePersonalRecord(item.type, item.id, {
-        rating: rating.value ? Number(rating.value) : '', watchedOn: date.value, note: note.value.trim(),
-        item: normalizeDiaryItem({
-          title: item.title,
-          posterPath: item.posterPath,
-          year: (item.releaseDate || '').slice(0, 4),
-          runtime: extractPersonalRuntime(item.type, details),
-        }),
+        rating: rating.value ? Number(rating.value) : '',
+        watchedOn: date.value,
+        note: note.value.trim(),
+        rewatches: existing.rewatches,
+        item: itemMeta ? { ...itemMeta, ...(existing.rewatches.length ? { rewatches: existing.rewatches } : {}) } : null,
       });
       status.textContent = typeof CinevraCloud !== 'undefined' && CinevraCloud.state().user ? 'Saved to your account' : 'Saved on this browser';
       form.dataset && (form.dataset.dirty = 'false');
@@ -115,7 +249,7 @@ function initPersonalDetails(item, details) {
   });
   document.getElementById('personalClear').addEventListener('click', async () => {
     try {
-      await savePersonalRecord(item.type, item.id, { rating: '', watchedOn: '', note: '' });
+      await savePersonalRecord(item.type, item.id, { rating: '', watchedOn: '', note: '', rewatches: [] });
       populate();
       status.textContent = 'Personal review cleared';
     } catch (error) { status.textContent = error.cinevra ? error.message : 'Could not clear your review. Please try again.'; }

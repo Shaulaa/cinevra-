@@ -1031,3 +1031,93 @@ html[data-theme="light"] .detail-hero__back:hover {
     flex-basis: 128px;
   }
 }
+
+/* ---------- REWATCH TRACKER ---------- */
+.personal-rewatches {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.personal-rewatches__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.personal-rewatches__label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.rewatch-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(227, 179, 65, 0.4);
+  background: rgba(227, 179, 65, 0.12);
+  color: var(--accent-gold-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.personal-rewatches__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.personal-rewatches__controls input[type="date"] {
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.personal-rewatches__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rewatch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.rewatch-chip__remove {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1;
+  transition: background var(--transition), color var(--transition);
+}
+
+.rewatch-chip__remove:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}

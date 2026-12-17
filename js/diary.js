@@ -47,6 +47,26 @@ function matchesRuntimeBucket(minutes, bucket) {
   return true;
 }
 
+function getEntryWatchDates(entry) {
+  const dates = [];
+  if (entry && typeof entry.watchedOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry.watchedOn)) {
+    dates.push(entry.watchedOn);
+  }
+  const rewatches = Array.isArray(entry?.rewatches)
+    ? entry.rewatches
+    : (Array.isArray(entry?.item?.rewatches) ? entry.item.rewatches : []);
+  rewatches.forEach(d => {
+    if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) dates.push(d);
+  });
+  return dates;
+}
+
+function getLatestEntryWatchDate(entry) {
+  const dates = getEntryWatchDates(entry);
+  if (!dates.length) return '';
+  return dates.slice().sort((a, b) => b.localeCompare(a))[0];
+}
+
 function filterDiaryEntries(entries, {
   query = '',
   type = 'all',
@@ -54,22 +74,95 @@ function filterDiaryEntries(entries, {
   releaseDecade = '',
   ratingRange = '',
   runtime = '',
+  rewatchOnly = false,
+  watchDate = '',
   order = 'newest',
 } = {}) {
   const term = query.trim().toLocaleLowerCase();
-  return entries.filter(entry =>
-    (type === 'all' || entry.type === type) &&
-    (!year || entry.watchedOn.startsWith(`${year}-`)) &&
-    matchesReleaseDecade(entry.item?.year, releaseDecade) &&
-    matchesRatingRange(entry.rating, ratingRange) &&
-    matchesRuntimeBucket(entry.runtime ?? entry.item?.runtime, runtime) &&
-    (!term || `${entry.item?.title || ''} ${entry.note}`.toLocaleLowerCase().includes(term))
-  ).sort((a, b) => {
-    if (!a.watchedOn && b.watchedOn) return 1;
-    if (a.watchedOn && !b.watchedOn) return -1;
-    const dates = a.watchedOn.localeCompare(b.watchedOn);
+  return entries.filter(entry => {
+    const allDates = getEntryWatchDates(entry);
+    const rewatchList = Array.isArray(entry.rewatches)
+      ? entry.rewatches
+      : (Array.isArray(entry.item?.rewatches) ? entry.item.rewatches : []);
+    return (
+      (type === 'all' || entry.type === type) &&
+      (!year || allDates.some(d => d.startsWith(`${year}-`))) &&
+      (!watchDate || allDates.includes(watchDate)) &&
+      (!rewatchOnly || rewatchList.length > 0) &&
+      matchesReleaseDecade(entry.item?.year, releaseDecade) &&
+      matchesRatingRange(entry.rating, ratingRange) &&
+      matchesRuntimeBucket(entry.runtime ?? entry.item?.runtime, runtime) &&
+      (!term || `${entry.item?.title || ''} ${entry.note}`.toLocaleLowerCase().includes(term))
+    );
+  }).sort((a, b) => {
+    const aDate = getLatestEntryWatchDate(a);
+    const bDate = getLatestEntryWatchDate(b);
+    if (!aDate && bDate) return 1;
+    if (aDate && !bDate) return -1;
+    const dates = aDate.localeCompare(bDate);
     return (order === 'oldest' ? dates : -dates) || a.key.localeCompare(b.key);
   });
+}
+
+/**
+ * Hitung data Activity Heatmap setahun penuh (53 minggu x 7 hari) dari seluruh
+ * tanggal tonton & rewatch user, lengkap dengan statistik total, hari aktif,
+ * dan streak terpanjang.
+ */
+function buildDiaryHeatmapData(entries, targetYear) {
+  const countsByDate = new Map();
+  const titlesByDate = new Map();
+  const yearsSet = new Set();
+
+  (entries || []).forEach(entry => {
+    const title = entry.item?.title || `${entry.type === 'movie' ? 'Movie' : 'TV show'} #${entry.id}`;
+    getEntryWatchDates(entry).forEach(dateStr => {
+      yearsSet.add(dateStr.slice(0, 4));
+      countsByDate.set(dateStr, (countsByDate.get(dateStr) || 0) + 1);
+      if (!titlesByDate.has(dateStr)) titlesByDate.set(dateStr, []);
+      titlesByDate.get(dateStr).push(title);
+    });
+  });
+
+  const availableYears = [...yearsSet].sort().reverse();
+  const year = targetYear && /^\d{4}$/.test(String(targetYear))
+    ? String(targetYear)
+    : (availableYears[0] || String(new Date().getFullYear()));
+  const yearNum = Number(year);
+
+  const start = new Date(Date.UTC(yearNum, 0, 1));
+  const end = new Date(Date.UTC(yearNum, 11, 31));
+  const leadingPad = start.getUTCDay(); // 0 = Sun .. 6 = Sat
+
+  const cells = [];
+  for (let i = 0; i < leadingPad; i += 1) {
+    cells.push({ date: null, count: 0, level: -1, titles: [] });
+  }
+
+  let totalWatches = 0;
+  let activeDays = 0;
+  let currentStreak = 0;
+  let longestStreak = 0;
+  let maxCount = 0;
+
+  for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+    const iso = d.toISOString().slice(0, 10);
+    const count = countsByDate.get(iso) || 0;
+    const titles = titlesByDate.get(iso) || [];
+    const level = count === 0 ? 0 : count === 1 ? 1 : count === 2 ? 2 : count === 3 ? 3 : 4;
+    if (count > 0) {
+      totalWatches += count;
+      activeDays += 1;
+      currentStreak += 1;
+      if (currentStreak > longestStreak) longestStreak = currentStreak;
+      if (count > maxCount) maxCount = count;
+    } else {
+      currentStreak = 0;
+    }
+    cells.push({ date: iso, count, level, titles });
+  }
+
+  return { year, availableYears, totalWatches, activeDays, longestStreak, maxCount, cells };
 }
 
 if (typeof CinevraCloud !== 'undefined') CinevraCloud.boot(initDiary);
@@ -88,15 +181,113 @@ function initDiary() {
   const releaseDecade = document.getElementById('diaryReleaseDecade');
   const ratingRange = document.getElementById('diaryRating');
   const runtime = document.getElementById('diaryRuntime');
+  const rewatchFilter = document.getElementById('diaryRewatch');
   const order = document.getElementById('diaryOrder');
+  const heatmapSection = document.getElementById('diaryHeatmapSection');
+  const heatmapYear = document.getElementById('diaryHeatmapYear');
+  const heatmapStats = document.getElementById('diaryHeatmapStats');
+  const heatmapMonths = document.getElementById('diaryHeatmapMonths');
+  const heatmapGrid = document.getElementById('diaryHeatmapGrid');
+  const heatmapActiveWrap = document.getElementById('diaryHeatmapActiveDate');
+  const heatmapActiveText = document.getElementById('diaryHeatmapActiveDateText');
+  const heatmapClearDate = document.getElementById('diaryHeatmapClearDate');
   let entries = [];
   let limit = 30;
   let version = 0;
   let storageFailed = false;
+  let selectedDate = '';
+  let selectedHeatmapYear = '';
   const titles = new Map();
   const runtimes = new Map();
 
+  function renderHeatmap() {
+    if (!heatmapSection || !heatmapGrid) return;
+    if (storageFailed) {
+      heatmapSection.hidden = true;
+      return;
+    }
+    const data = buildDiaryHeatmapData(entries, selectedHeatmapYear);
+    if (data.availableYears.length === 0) {
+      heatmapSection.hidden = true;
+      return;
+    }
+    heatmapSection.hidden = false;
+    selectedHeatmapYear = data.year;
+
+    if (heatmapYear) {
+      heatmapYear.replaceChildren();
+      data.availableYears.forEach(y => heatmapYear.add(new Option(y, y)));
+      heatmapYear.value = data.year;
+    }
+
+    if (heatmapStats) {
+      heatmapStats.replaceChildren();
+      [
+        `${data.totalWatches} ${data.totalWatches === 1 ? 'watch' : 'watches'}`,
+        `${data.activeDays} ${data.activeDays === 1 ? 'active day' : 'active days'}`,
+        ...(data.longestStreak > 1 ? [`${data.longestStreak}-day streak`] : []),
+      ].forEach(label => {
+        const pill = document.createElement('span');
+        pill.className = 'diary-heatmap__stat';
+        pill.textContent = label;
+        heatmapStats.append(pill);
+      });
+    }
+
+    if (heatmapMonths) {
+      heatmapMonths.replaceChildren();
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      monthNames.forEach(m => {
+        const span = document.createElement('span');
+        span.textContent = m;
+        heatmapMonths.append(span);
+      });
+    }
+
+    heatmapGrid.replaceChildren();
+    data.cells.forEach(cell => {
+      if (!cell.date) {
+        const pad = document.createElement('span');
+        pad.className = 'diary-heatmap__pad';
+        pad.setAttribute('aria-hidden', 'true');
+        heatmapGrid.append(pad);
+        return;
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isSelected = selectedDate === cell.date;
+      btn.className = `diary-heatmap__cell diary-heatmap__cell--l${cell.level}${isSelected ? ' is-selected' : ''}`;
+      btn.setAttribute('data-date', cell.date);
+      btn.setAttribute('aria-pressed', String(isSelected));
+      const prettyDate = new Intl.DateTimeFormat('en', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${cell.date}T00:00:00Z`));
+      const tooltip = cell.count > 0
+        ? `${prettyDate}: ${cell.count} ${cell.count === 1 ? 'title' : 'titles'} (${cell.titles.slice(0, 3).join(', ')})`
+        : `${prettyDate}: No entries`;
+      btn.title = tooltip;
+      btn.setAttribute('aria-label', tooltip);
+      if (cell.count > 0) {
+        btn.addEventListener('click', () => {
+          selectedDate = selectedDate === cell.date ? '' : cell.date;
+          limit = 30;
+          render();
+        });
+      } else {
+        btn.disabled = true;
+      }
+      heatmapGrid.append(btn);
+    });
+
+    if (heatmapActiveWrap && heatmapActiveText) {
+      heatmapActiveWrap.hidden = !selectedDate;
+      if (selectedDate) {
+        const pretty = new Intl.DateTimeFormat('en', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${selectedDate}T00:00:00Z`));
+        heatmapActiveText.textContent = `Showing entries on ${pretty}`;
+      }
+    }
+  }
+
   function render() {
+    renderHeatmap();
     const filtered = filterDiaryEntries(entries, {
       query: search.value,
       type: type.value,
@@ -104,6 +295,8 @@ function initDiary() {
       releaseDecade: releaseDecade ? releaseDecade.value : '',
       ratingRange: ratingRange ? ratingRange.value : '',
       runtime: runtime ? runtime.value : '',
+      rewatchOnly: Boolean(rewatchFilter && rewatchFilter.value === 'rewatch'),
+      watchDate: selectedDate,
       order: order.value,
     });
     timeline.replaceChildren();
@@ -119,7 +312,8 @@ function initDiary() {
     let month = null;
     let list;
     filtered.slice(0, limit).forEach(entry => {
-      const group = entry.watchedOn.slice(0, 7);
+      const displayDate = getLatestEntryWatchDate(entry);
+      const group = displayDate.slice(0, 7);
       if (group !== month) {
         month = group;
         const section = document.createElement('section');
@@ -154,7 +348,7 @@ function initDiary() {
     }
     const selectedYear = year.value;
     year.replaceChildren(new Option('All years', ''));
-    [...new Set(entries.filter(entry => entry.watchedOn).map(entry => entry.watchedOn.slice(0, 4)))].sort().reverse()
+    [...new Set(entries.flatMap(entry => getEntryWatchDates(entry).map(d => d.slice(0, 4))))].sort().reverse()
       .forEach(value => year.add(new Option(value, value)));
     if ([...year.options].some(option => option.value === selectedYear)) year.value = selectedYear;
 
@@ -226,17 +420,32 @@ function initDiary() {
     if (releaseDecade) releaseDecade.value = '';
     if (ratingRange) ratingRange.value = '';
     if (runtime) runtime.value = '';
+    if (rewatchFilter) rewatchFilter.value = '';
+    selectedDate = '';
     order.value = 'newest';
     limit = 30;
     render();
   }
-  [search, type, year, releaseDecade, ratingRange, runtime, order].filter(Boolean).forEach(control => {
+  [search, type, year, releaseDecade, ratingRange, runtime, rewatchFilter, order].filter(Boolean).forEach(control => {
     control.addEventListener(control === search ? 'input' : 'change', () => {
       limit = 30;
       render();
       if (control === runtime && runtime.value) ensureRuntimes(version);
     });
   });
+  if (heatmapYear) {
+    heatmapYear.addEventListener('change', () => {
+      selectedHeatmapYear = heatmapYear.value;
+      selectedDate = '';
+      render();
+    });
+  }
+  if (heatmapClearDate) {
+    heatmapClearDate.addEventListener('click', () => {
+      selectedDate = '';
+      render();
+    });
+  }
   const exportBtn = document.getElementById('diaryExportCsvBtn');
   if (exportBtn && typeof buildDiaryCsv === 'function' && typeof downloadCsvFile === 'function') {
     exportBtn.addEventListener('click', () => {
@@ -268,11 +477,12 @@ function createDiaryEntry(entry) {
   row.className = 'diary-entry';
   const title = entry.item?.title || `${entry.type === 'movie' ? 'Movie' : 'TV show'} #${entry.id}`;
   const url = `detail.html?id=${entry.id}&type=${entry.type}#personalSection`;
-  const date = document.createElement(entry.watchedOn ? 'time' : 'span');
+  const displayDate = getLatestEntryWatchDate(entry);
+  const date = document.createElement(displayDate ? 'time' : 'span');
   date.className = 'diary-entry__date';
-  if (entry.watchedOn) {
-    date.dateTime = entry.watchedOn;
-    date.textContent = new Intl.DateTimeFormat('en', { day: '2-digit', month: 'short', timeZone: 'UTC' }).format(new Date(`${entry.watchedOn}T00:00:00Z`));
+  if (displayDate) {
+    date.dateTime = displayDate;
+    date.textContent = new Intl.DateTimeFormat('en', { day: '2-digit', month: 'short', timeZone: 'UTC' }).format(new Date(`${displayDate}T00:00:00Z`));
   } else date.textContent = 'Undated';
   const poster = document.createElement('a');
   poster.className = 'diary-entry__poster';
@@ -295,6 +505,16 @@ function createDiaryEntry(entry) {
   link.href = url;
   link.textContent = title;
   heading.append(link);
+  const rewatches = Array.isArray(entry.rewatches)
+    ? entry.rewatches
+    : (Array.isArray(entry.item?.rewatches) ? entry.item.rewatches : []);
+  if (rewatches.length > 0) {
+    const rwBadge = document.createElement('span');
+    rwBadge.className = 'diary-entry__rewatch';
+    rwBadge.textContent = `Rewatch ${rewatches.length}\u00d7`;
+    rwBadge.title = rewatches.join(', ');
+    heading.append(rwBadge);
+  }
   const meta = document.createElement('p');
   meta.className = 'diary-entry__meta';
   const runtimeMinutes = entry.runtime ?? entry.item?.runtime ?? null;

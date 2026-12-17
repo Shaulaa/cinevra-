@@ -132,6 +132,38 @@
     </header>
     <p class="diary-local-note">Your ratings, watch dates, and notes stay on this browser. Add or edit an entry from a title's detail page.</p>
 
+    <!-- Activity Heatmap (pola nonton sepanjang tahun ala GitHub, sembunyi jika belum ada tanggal tonton) -->
+    <section class="diary-heatmap" id="diaryHeatmapSection" hidden aria-labelledby="diaryHeatmapTitle">
+      <div class="diary-heatmap__head">
+        <div>
+          <h2 class="diary-heatmap__title" id="diaryHeatmapTitle">Activity Heatmap</h2>
+          <div class="diary-heatmap__stats" id="diaryHeatmapStats"></div>
+        </div>
+        <select class="filter-select" id="diaryHeatmapYear" aria-label="Heatmap year"></select>
+      </div>
+      <div class="diary-heatmap__scroll">
+        <div class="diary-heatmap__months" id="diaryHeatmapMonths" aria-hidden="true"></div>
+        <div class="diary-heatmap__grid" id="diaryHeatmapGrid" role="grid" aria-label="Watching activity calendar"></div>
+      </div>
+      <div class="diary-heatmap__foot">
+        <div class="diary-heatmap__active-filter" id="diaryHeatmapActiveDate" hidden>
+          <span id="diaryHeatmapActiveDateText"></span>
+          <button type="button" class="diary-heatmap__clear-date" id="diaryHeatmapClearDate" aria-label="Clear selected date">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+        <div class="diary-heatmap__legend" aria-hidden="true">
+          <span>Less</span>
+          <span class="diary-heatmap__swatch diary-heatmap__cell--l0"></span>
+          <span class="diary-heatmap__swatch diary-heatmap__cell--l1"></span>
+          <span class="diary-heatmap__swatch diary-heatmap__cell--l2"></span>
+          <span class="diary-heatmap__swatch diary-heatmap__cell--l3"></span>
+          <span class="diary-heatmap__swatch diary-heatmap__cell--l4"></span>
+          <span>More</span>
+        </div>
+      </div>
+    </section>
+
     <div class="diary-filters" role="search" aria-label="Filter watching diary">
       <label class="diary-search">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m16 16 4 4"></path></svg>
@@ -164,6 +196,10 @@
         <option value="short">Under 90 min</option>
         <option value="medium">90–120 min</option>
         <option value="long">Over 120 min</option>
+      </select>
+      <select class="filter-select" id="diaryRewatch" aria-label="Rewatches">
+        <option value="">All watches</option>
+        <option value="rewatch">Rewatches only</option>
       </select>
       <select class="filter-select" id="diaryOrder" aria-label="Diary order">
         <option value="newest">Newest first</option>

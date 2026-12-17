@@ -822,6 +822,20 @@ const UI_TRANSLATIONS_ID = {
   'Clear filters': 'Hapus filter',
   'Edit review': 'Edit ulasan',
   'Not rated': 'Belum dirating',
+  'Activity Heatmap': 'Peta Aktivitas Nonton',
+  'All watches': 'Semua tontonan',
+  'Rewatches only': 'Tonton ulang saja',
+  'Rewatches': 'Tonton Ulang',
+  'Log rewatch': 'Catat tonton ulang',
+  'Rewatch logged': 'Tonton ulang dicatat',
+  'Rewatch removed': 'Tonton ulang dihapus',
+  'Less': 'Sedikit',
+  'More': 'Banyak',
+  'No watch date': 'Tanpa tanggal tonton',
+  'Undated': 'Tanpa tanggal',
+  'View diary': 'Lihat diary',
+  'Save review': 'Simpan ulasan',
+  'Clear review': 'Hapus ulasan',
 
   // Compare & Watch Together
   'Compare Titles': 'Bandingkan Judul',
@@ -931,6 +945,12 @@ const UI_DYNAMIC_TRANSLATIONS_ID = [
   [/^Because you watched (.+)$/, 'Karena kamu menonton $1'],
   [/^Inspired by (.+)$/, 'Terinspirasi dari $1'],
   [/^More like (.+)$/, 'Serupa dengan $1'],
+  [/^Rewatch (\d+)×$/, 'Tonton ulang $1×'],
+  [/^(\d+) watch(?:es)?$/i, '$1 tontonan'],
+  [/^(\d+) active days?$/i, '$1 hari aktif'],
+  [/^(\d+)-day streak$/i, 'Streak $1 hari'],
+  [/^Showing entries on (.+)$/, 'Menampilkan entri pada $1'],
+  [/^(\d+) of (\d+) entries$/i, '$1 dari $2 entri'],
 ];
 
 function translateUiText(text, lang) {
