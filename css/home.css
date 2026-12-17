@@ -13,6 +13,28 @@
   font-family: inherit;
 }
 
+/* ---------- PERSONAL RECOMMENDATIONS ("Because you liked / watched") ---------- */
+.home-recs-container {
+  display: flex;
+  flex-direction: column;
+}
+
+.home-recs__actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-shrink: 0;
+}
+
+.home-recs__shuffle {
+  color: var(--accent-gold-soft);
+  font-weight: 600;
+}
+
+.home-recs__shuffle:hover {
+  color: var(--accent-gold);
+}
+
 /* ---------- HERO SECTION ---------- */
 .hero {
   /* jarak kiri kanan hero disamain sama .container, biar judul hero

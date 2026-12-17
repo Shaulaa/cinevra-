@@ -554,6 +554,8 @@ const UI_TRANSLATIONS_ID = {
   'Continue Watching TV': 'Lanjut Nonton Serial TV',
   'Coming Up from Your Watchlist': 'Segera Tayang dari Watchlist',
   'Recently Viewed': 'Baru Dilihat',
+  'Recently Viewed cleared': 'Baru Dilihat dihapus',
+  'Shuffle picks': 'Ganti rekomendasi',
   'Trending Movies': 'Film Sedang Tren',
   'Trending TV Shows': 'Serial TV Sedang Tren',
   'Popular Movies': 'Film Populer',
@@ -925,6 +927,10 @@ const UI_DYNAMIC_TRANSLATIONS_ID = [
   [/^Matches your pick:\s*(.+)$/, 'Cocok dengan pilihanmu: $1'],
   [/^Stream in (.+)$/, 'Streaming di $1'],
   [/^Rent or buy in (.+)$/, 'Sewa atau beli di $1'],
+  [/^Because you liked (.+)$/, 'Karena kamu menyukai $1'],
+  [/^Because you watched (.+)$/, 'Karena kamu menonton $1'],
+  [/^Inspired by (.+)$/, 'Terinspirasi dari $1'],
+  [/^More like (.+)$/, 'Serupa dengan $1'],
 ];
 
 function translateUiText(text, lang) {

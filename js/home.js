@@ -38,6 +38,7 @@ CinevraCloud.boot( () => {
   loadContinueTVRow(); // progres episode TV dari catatan personal
   loadComingUpFromWatchlist(); // jalan di background, tidak menghambat render awal
   loadRecentlyViewedRow();
+  loadPersonalRecommendations(); // rekomendasi personal berdasarkan tontonan/rating user
   bindRecentlyViewedClear();
 
   document.getElementById('heroPrev').addEventListener('click', () => moveHero(-1));
@@ -51,9 +52,11 @@ CinevraCloud.boot( () => {
     loadContinueWatchlistRow();
     loadContinueTVRow();
     loadComingUpFromWatchlist();
+    loadPersonalRecommendations();
   });
   window.addEventListener('library:state', () => {
     loadContinueTVRow();
+    loadPersonalRecommendations();
   });
 });
 
@@ -954,6 +957,303 @@ function bindRecentlyViewedClear() {
     clearRecentlyViewed();
     loadRecentlyViewedRow();
     showToast('Recently Viewed cleared');
+  });
+}
+
+/* =========================================================
+   REKOMENDASI PERSONAL ("BECAUSE YOU WATCHED / LIKED ...")
+   Memilih judul benih terbaik dari catatan rating/diary, watchlist,
+   atau recently viewed user lalu mengambil rekomendasi TMDB
+   (fallback ke similar bila kosong) sambil menyaring judul yang
+   sudah ada di watchlist/diary supaya rekomendasi terasa segar.
+   ========================================================= */
+
+const PERSONAL_RECS_MAX_ROWS = 2;
+const PERSONAL_RECS_ROW_LIMIT = 12;
+let personalRecsToken = 0;
+let personalRecsOffset = 0;
+
+/**
+ * Bangun daftar judul benih (seed) terurut berdasarkan relevansi:
+ * 1. Rating pribadi >= 7 (liked) -> urut rating desc lalu tanggal tonton desc
+ * 2. Sudah ditonton (watched) -> dari diary watchedOn atau watchlist.watched
+ * 3. Watchlist aktif (watchlist)
+ * 4. Recently viewed (viewed)
+ */
+function selectRecommendationSeeds(personalMap, watchlist = [], recentlyViewed = [], maxSeeds = PERSONAL_RECS_MAX_ROWS, offset = 0) {
+  const candidates = [];
+  const seen = new Set();
+
+  // peta judul cadangan dari watchlist & recently viewed kalau personal record gak nyimpan item.title
+  const fallbackTitleByKey = new Map();
+  if (Array.isArray(watchlist)) {
+    watchlist.forEach((item) => {
+      if (item && (item.type === 'movie' || item.type === 'tv') && Number.isSafeInteger(Number(item.id)) && item.title) {
+        fallbackTitleByKey.set(`${item.type}:${Number(item.id)}`, String(item.title).trim());
+      }
+    });
+  }
+  if (Array.isArray(recentlyViewed)) {
+    recentlyViewed.forEach((item) => {
+      if (item && (item.type === 'movie' || item.type === 'tv') && Number.isSafeInteger(Number(item.id)) && item.title) {
+        const key = `${item.type}:${Number(item.id)}`;
+        if (!fallbackTitleByKey.has(key)) fallbackTitleByKey.set(key, String(item.title).trim());
+      }
+    });
+  }
+
+  const pushCandidate = (entry) => {
+    const key = `${entry.type}:${entry.id}`;
+    if (seen.has(key) || !entry.title) return;
+    seen.add(key);
+    candidates.push(entry);
+  };
+
+  // 1 & 2. Dari personalMap (rating tinggi dulu, lalu baru ditonton)
+  const likedEntries = [];
+  const watchedEntries = [];
+  if (personalMap && typeof personalMap === 'object' && !Array.isArray(personalMap)) {
+    Object.entries(personalMap).forEach(([key, rec]) => {
+      const match = /^(movie|tv):([1-9]\d*)$/.exec(key);
+      if (!match || !rec || typeof rec !== 'object') return;
+      const type = match[1];
+      const id = Number(match[2]);
+      if (!Number.isSafeInteger(id)) return;
+      const title = (rec.item && typeof rec.item.title === 'string' && rec.item.title.trim())
+        || fallbackTitleByKey.get(`${type}:${id}`)
+        || '';
+      if (!title) return;
+
+      const rating = Number.isInteger(rec.rating) ? rec.rating : 0;
+      const watchedOn = typeof rec.watchedOn === 'string' ? rec.watchedOn.trim() : '';
+      const hasEpisodes = Array.isArray(rec.episodes) && rec.episodes.length > 0;
+
+      if (rating >= 7) {
+        likedEntries.push({ id, type, title, reason: 'liked', rating, watchedOn });
+      } else if (watchedOn || hasEpisodes) {
+        watchedEntries.push({ id, type, title, reason: 'watched', rating, watchedOn });
+      }
+    });
+  }
+
+  likedEntries
+    .sort((a, b) => (b.rating - a.rating) || b.watchedOn.localeCompare(a.watchedOn) || (b.id - a.id))
+    .forEach(pushCandidate);
+
+  watchedEntries
+    .sort((a, b) => b.watchedOn.localeCompare(a.watchedOn) || (b.rating - a.rating) || (b.id - a.id))
+    .forEach(pushCandidate);
+
+  // 2b. Watchlist yang ditandai watched
+  if (Array.isArray(watchlist)) {
+    watchlist.forEach((item) => {
+      if (!item || !item.watched) return;
+      if ((item.type !== 'movie' && item.type !== 'tv') || !Number.isSafeInteger(Number(item.id))) return;
+      const title = typeof item.title === 'string' ? item.title.trim() : '';
+      if (!title) return;
+      pushCandidate({ id: Number(item.id), type: item.type, title, reason: 'watched', rating: 0, watchedOn: '' });
+    });
+
+    // 3. Watchlist lainnya
+    watchlist.forEach((item) => {
+      if (!item || item.watched) return;
+      if ((item.type !== 'movie' && item.type !== 'tv') || !Number.isSafeInteger(Number(item.id))) return;
+      const title = typeof item.title === 'string' ? item.title.trim() : '';
+      if (!title) return;
+      pushCandidate({ id: Number(item.id), type: item.type, title, reason: 'watchlist', rating: 0, watchedOn: '' });
+    });
+  }
+
+  // 4. Fallback terakhir: Recently Viewed
+  if (Array.isArray(recentlyViewed)) {
+    recentlyViewed.forEach((item) => {
+      if (!item || (item.type !== 'movie' && item.type !== 'tv') || !Number.isSafeInteger(Number(item.id))) return;
+      const title = typeof item.title === 'string' ? item.title.trim() : '';
+      if (!title) return;
+      pushCandidate({ id: Number(item.id), type: item.type, title, reason: 'viewed', rating: 0, watchedOn: '' });
+    });
+  }
+
+  if (candidates.length === 0) return { seeds: [], totalCandidates: 0 };
+
+  const safeMax = Math.max(1, Number(maxSeeds) || PERSONAL_RECS_MAX_ROWS);
+  const start = ((Number(offset) || 0) % candidates.length + candidates.length) % candidates.length;
+  const picked = [];
+  for (let i = 0; i < Math.min(safeMax, candidates.length); i += 1) {
+    picked.push(candidates[(start + i) % candidates.length]);
+  }
+  return { seeds: picked, totalCandidates: candidates.length };
+}
+
+/**
+ * Saring hasil rekomendasi TMDB supaya tidak menampilkan judul yang
+ * sudah ditonton, sudah ada di watchlist, atau duplikat antar baris.
+ */
+function filterRecommendedItems(rawResults, type, excludedKeys = new Set(), limit = PERSONAL_RECS_ROW_LIMIT) {
+  if (!Array.isArray(rawResults)) return [];
+  const clean = [];
+  const localSeen = new Set();
+
+  for (const item of rawResults) {
+    if (!item || !Number.isSafeInteger(Number(item.id))) continue;
+    const id = Number(item.id);
+    const key = `${type}:${id}`;
+    if (excludedKeys.has(key) || localSeen.has(key)) continue;
+    const title = type === 'tv' ? item.name : item.title;
+    if (!title || !String(title).trim()) continue;
+    localSeen.add(key);
+    clean.push({
+      id,
+      type,
+      title: String(title).trim(),
+      posterPath: item.poster_path || null,
+      rating: item.vote_average || 0,
+      year: typeof formatYear === 'function'
+        ? formatYear(type === 'tv' ? item.first_air_date : item.release_date)
+        : String((type === 'tv' ? item.first_air_date : item.release_date) || '').slice(0, 4) || '-',
+    });
+    if (clean.length >= limit) break;
+  }
+  return clean;
+}
+
+function buildRecommendationHeading(seed) {
+  if (seed.reason === 'liked') return `Because you liked ${seed.title}`;
+  if (seed.reason === 'watched') return `Because you watched ${seed.title}`;
+  if (seed.reason === 'watchlist') return `Inspired by ${seed.title}`;
+  return `More like ${seed.title}`;
+}
+
+async function fetchSeedRecommendations(seed) {
+  const fetchRecs = seed.type === 'tv'
+    ? (typeof fetchRecommendedTV === 'function' ? fetchRecommendedTV : null)
+    : (typeof fetchRecommendedMovies === 'function' ? fetchRecommendedMovies : null);
+  const fetchSimilar = seed.type === 'tv'
+    ? (typeof fetchSimilarTV === 'function' ? fetchSimilarTV : null)
+    : (typeof fetchSimilarMovies === 'function' ? fetchSimilarMovies : null);
+
+  if (fetchRecs) {
+    try {
+      const data = await fetchRecs(seed.id, 1);
+      if (data && Array.isArray(data.results) && data.results.length > 0) {
+        return data.results;
+      }
+    } catch {
+      // lanjut ke fallback similar
+    }
+  }
+  if (fetchSimilar) {
+    try {
+      const data = await fetchSimilar(seed.id);
+      if (data && Array.isArray(data.results) && data.results.length > 0) {
+        return data.results;
+      }
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+async function loadPersonalRecommendations() {
+  const container = document.getElementById('personalRecsContainer');
+  if (!container) return;
+
+  const token = ++personalRecsToken;
+  const personalMap = readPersonalRecordsMap();
+  const watchlist = typeof getWatchlist === 'function' ? getWatchlist() : [];
+  const recentlyViewed = typeof getRecentlyViewed === 'function' ? getRecentlyViewed() : [];
+
+  const { seeds, totalCandidates } = selectRecommendationSeeds(
+    personalMap,
+    watchlist,
+    recentlyViewed,
+    PERSONAL_RECS_MAX_ROWS,
+    personalRecsOffset
+  );
+
+  if (seeds.length === 0) {
+    container.hidden = true;
+    container.innerHTML = '';
+    return;
+  }
+
+  // kecualikan judul yang sudah disimpan/ditonton user supaya saran terasa baru
+  const excludedKeys = new Set();
+  watchlist.forEach((w) => {
+    if (w && (w.type === 'movie' || w.type === 'tv') && w.id != null) excludedKeys.add(`${w.type}:${Number(w.id)}`);
+  });
+  Object.keys(personalMap).forEach((k) => {
+    if (/^(movie|tv):[1-9]\d*$/.test(k)) excludedKeys.add(k);
+  });
+  seeds.forEach((s) => excludedKeys.add(`${s.type}:${s.id}`));
+
+  const settled = await Promise.allSettled(seeds.map((seed) => fetchSeedRecommendations(seed)));
+  if (token !== personalRecsToken) return;
+
+  const renderedSections = [];
+  seeds.forEach((seed, idx) => {
+    const res = settled[idx];
+    const raw = res && res.status === 'fulfilled' ? res.value : [];
+    const items = filterRecommendedItems(raw, seed.type, excludedKeys, PERSONAL_RECS_ROW_LIMIT);
+    if (items.length === 0) return;
+
+    // hindari judul yang sama muncul dua kali di baris rekomendasi kedua
+    items.forEach((item) => excludedKeys.add(`${item.type}:${item.id}`));
+    renderedSections.push({ seed, items });
+  });
+
+  if (renderedSections.length === 0) {
+    container.hidden = true;
+    container.innerHTML = '';
+    return;
+  }
+
+  container.innerHTML = '';
+  container.hidden = false;
+
+  renderedSections.forEach(({ seed, items }, index) => {
+    const section = document.createElement('section');
+    section.className = 'section home-recs-section';
+
+    const head = document.createElement('div');
+    head.className = 'section__head';
+
+    const title = document.createElement('h2');
+    title.className = 'section__title';
+    title.textContent = buildRecommendationHeading(seed);
+    head.appendChild(title);
+
+    const actions = document.createElement('div');
+    actions.className = 'home-recs__actions';
+
+    if (index === 0 && totalCandidates > PERSONAL_RECS_MAX_ROWS) {
+      const shuffleBtn = document.createElement('button');
+      shuffleBtn.type = 'button';
+      shuffleBtn.className = 'section__link section__link--btn home-recs__shuffle';
+      shuffleBtn.textContent = 'Shuffle picks';
+      shuffleBtn.addEventListener('click', () => {
+        personalRecsOffset = (personalRecsOffset + PERSONAL_RECS_MAX_ROWS) % totalCandidates;
+        loadPersonalRecommendations();
+      });
+      actions.appendChild(shuffleBtn);
+    }
+
+    const seedLink = document.createElement('a');
+    seedLink.className = 'section__link';
+    seedLink.href = `detail.html?id=${seed.id}&type=${seed.type}`;
+    seedLink.textContent = 'View details';
+    actions.appendChild(seedLink);
+
+    head.appendChild(actions);
+
+    const row = document.createElement('div');
+    row.className = 'card-row';
+    items.forEach((item) => row.appendChild(createMovieCard(item)));
+
+    section.append(head, row);
+    container.appendChild(section);
+    deferRowPosters(row);
   });
 }
 
