@@ -1309,6 +1309,10 @@ input:focus-visible {
   background: var(--surface);
 }
 
+.prefs-segmented--two {
+  grid-template-columns: repeat(2, 1fr);
+}
+
 .prefs-segmented__btn {
   padding: 6px 10px;
   border: none;
@@ -1341,6 +1345,97 @@ html[data-theme="light"] .prefs-segmented__btn.is-active {
   padding-top: 12px;
   border-top: 1px solid var(--border-soft);
   cursor: pointer;
+}
+
+.navbar__prefs-shortcut-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-soft);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: color var(--transition), border-color var(--transition), background var(--transition);
+}
+
+.navbar__prefs-shortcut-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--border);
+  background: var(--surface-hover);
+}
+
+.surprise-quiz-link {
+  display: block;
+  text-align: center;
+  margin-top: 4px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--accent-gold-soft);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background var(--transition), color var(--transition);
+}
+
+.surprise-quiz-link:hover {
+  color: var(--accent-gold);
+  background: rgba(227, 179, 65, 0.08);
+}
+
+/* ================= KEYBOARD SHORTCUTS DIALOG ================= */
+.dialog--shortcuts {
+  width: min(92vw, 460px);
+}
+
+.shortcuts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shortcuts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-soft);
+  background: var(--surface);
+}
+
+.shortcuts-row__keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.shortcuts-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--accent-gold-soft);
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.shortcuts-row__desc {
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-align: right;
 }
 
 .navbar__prefs-toggle-copy {
@@ -1763,6 +1858,11 @@ body[data-library-state="loading"] main[data-personal-library], body[data-librar
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 20px;
+}
+
+html[data-grid-density="compact"] .card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 14px;
 }
 
 /* delay bertahap buat efek cascade waktu card grid muncul (di-set lewat JS,
@@ -2258,6 +2358,11 @@ img.img-fallback {
   .card-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-4) var(--space-3);
+  }
+
+  html[data-grid-density="compact"] .card-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-2);
   }
 
   .card-row {

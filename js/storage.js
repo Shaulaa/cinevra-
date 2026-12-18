@@ -20,6 +20,8 @@ const SUPPORTED_CONTENT_LANGUAGES = ['en-US', 'id-ID'];
 const THEME_STORAGE_KEY = 'cinevra_theme';
 const SUPPORTED_THEMES = ['dark', 'oled', 'light'];
 const SPOILER_FREE_STORAGE_KEY = 'cinevra_spoiler_free';
+const GRID_DENSITY_STORAGE_KEY = 'cinevra_grid_density';
+const SUPPORTED_GRID_DENSITIES = ['comfortable', 'compact'];
 
 /* =========================================================
    WATCHLIST (localStorage)
@@ -712,6 +714,42 @@ function setSpoilerFreeEnabled(enabled) {
   return active;
 }
 
-// Terapkan tema dan mode spoiler-free seawal mungkin begitu storage.js dimuat
+function getPreferredGridDensity() {
+  try {
+    const raw = localStorage.getItem(GRID_DENSITY_STORAGE_KEY);
+    return SUPPORTED_GRID_DENSITIES.includes(raw) ? raw : 'comfortable';
+  } catch (error) {
+    return 'comfortable';
+  }
+}
+
+function applyGridDensityPreference(density) {
+  const safeDensity = SUPPORTED_GRID_DENSITIES.includes(density) ? density : 'comfortable';
+  if (typeof document !== 'undefined' && document && document.documentElement) {
+    if (typeof document.documentElement.setAttribute === 'function') {
+      document.documentElement.setAttribute('data-grid-density', safeDensity);
+    }
+  }
+  return safeDensity;
+}
+
+function setPreferredGridDensity(density) {
+  if (typeof density !== 'string' || !SUPPORTED_GRID_DENSITIES.includes(density)) {
+    return null;
+  }
+  try {
+    localStorage.setItem(GRID_DENSITY_STORAGE_KEY, density);
+  } catch (error) {
+    return null;
+  }
+  applyGridDensityPreference(density);
+  if (typeof window !== 'undefined' && window && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+    window.dispatchEvent(new CustomEvent('gridDensity:change', { detail: density }));
+  }
+  return density;
+}
+
+// Terapkan tema, spoiler-free, dan kerapatan grid seawal mungkin begitu storage.js dimuat
 applyThemePreference(getPreferredTheme());
 applySpoilerFreePreference(isSpoilerFreeEnabled());
+applyGridDensityPreference(getPreferredGridDensity());

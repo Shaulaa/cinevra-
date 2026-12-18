@@ -77,6 +77,9 @@ function createMockElement(tagName) {
       }
       return child;
     },
+    append(...nodes) {
+      for (const n of nodes) el.appendChild(n);
+    },
     insertBefore(child, ref) {
       if (child && typeof child === 'object') {
         child.parentNode = el;
@@ -132,18 +135,34 @@ function createMockElement(tagName) {
       return ev;
     },
     focus() { el.focused = true; },
-    showModal() { el.open = true; },
+    showModal() {
+      el.open = true;
+      attributes.open = '';
+    },
     close() {
       el.open = false;
+      delete attributes.open;
+      el.remove();
       for (const fn of listeners.close || []) fn({ target: el });
     },
     querySelector(selector) {
       return el.querySelectorAll(selector)[0] || null;
     },
     querySelectorAll(selector) {
+      const parts = selector.trim().split(/\s+/);
+      if (parts.length > 1) {
+        let roots = [el];
+        for (const part of parts) {
+          const next = [];
+          for (const r of roots) next.push(...r.querySelectorAll(part));
+          roots = next;
+        }
+        return roots;
+      }
       const matches = [];
       const match = (node) => {
         if (!node || !node.tagName) return false;
+        if (selector === 'dialog[open]') return node.tagName === 'DIALOG' && node.open;
         if (selector.startsWith('.')) return node.classList.contains(selector.slice(1));
         if (selector.startsWith('#')) return node.id === selector.slice(1);
         if (selector.startsWith('[') && selector.endsWith(']')) {
@@ -362,12 +381,52 @@ function createHarness() {
     // Switch theme inside account dropdown syncs both desktop dropdown and mobile drawer
     const themeBtns = accountPrefs.querySelectorAll('.prefs-segmented__btn');
     const mobileThemeBtns = mobilePrefs.querySelectorAll('.prefs-segmented__btn');
-    assert.equal(themeBtns.length, 3);
+    assert.equal(themeBtns.length, 5); // 3 theme + 2 grid density
     await themeBtns[1].dispatch('click'); // OLED
     assert.equal(h.context.getPreferredTheme(), 'oled');
     assert.equal(themeBtns[1].getAttribute('aria-pressed'), 'true');
     assert.equal(themeBtns[0].getAttribute('aria-pressed'), 'false');
     assert.equal(mobileThemeBtns[1].getAttribute('aria-pressed'), 'true');
+
+    // Switch Grid Density (Comfortable -> Compact) updates attribute and syncs mobile controls
+    assert.equal(h.context.getPreferredGridDensity(), 'comfortable');
+    assert.equal(h.htmlEl.getAttribute('data-grid-density'), 'comfortable');
+    assert.equal(h.context.setPreferredGridDensity('huge'), null);
+    const densityBtns = accountPrefs.querySelectorAll('[data-density-choice]');
+    const mobileDensityBtns = mobilePrefs.querySelectorAll('[data-density-choice]');
+    assert.equal(densityBtns.length, 2);
+    await densityBtns[1].dispatch('click');
+    assert.equal(h.context.getPreferredGridDensity(), 'compact');
+    assert.equal(h.htmlEl.getAttribute('data-grid-density'), 'compact');
+    assert.equal(densityBtns[1].getAttribute('aria-pressed'), 'true');
+    assert.equal(mobileDensityBtns[1].getAttribute('aria-pressed'), 'true');
+
+    // Keyboard shortcuts modal opens via '?' key & button inside preferences, and has X close button
+    h.context.initShortcutsModal();
+    const qEv = await h.document.dispatch('keydown', { key: '?', target: createMockElement('body') });
+    assert.equal(qEv.defaultPrevented, true);
+    const shortcutsDialog = h.bodyEl.querySelector('.dialog--shortcuts');
+    assert.ok(shortcutsDialog && shortcutsDialog.open);
+    assert.ok(shortcutsDialog.querySelector('.dialog__close'), 'Shortcuts dialog must have X close button');
+    assert.ok(shortcutsDialog.querySelectorAll('.shortcuts-row').length >= 4);
+    // Ignored when a dialog is already open
+    const qWhileOpen = await h.document.dispatch('keydown', { key: '?', target: createMockElement('body') });
+    assert.equal(qWhileOpen.defaultPrevented, false);
+    await shortcutsDialog.querySelector('.dialog__close').dispatch('click');
+    assert.equal(shortcutsDialog.open, false);
+
+    // Ignored when typing inside an input
+    const inputEl = createMockElement('input');
+    const qInInput = await h.document.dispatch('keydown', { key: '?', target: inputEl });
+    assert.equal(qInInput.defaultPrevented, false);
+    assert.equal(h.bodyEl.querySelector('.dialog--shortcuts'), null);
+
+    // Clicking Keyboard shortcuts button in account dropdown opens dialog too
+    const shortcutsTriggerBtn = accountPrefs.querySelector('.navbar__prefs-shortcut-btn');
+    assert.ok(shortcutsTriggerBtn);
+    await shortcutsTriggerBtn.dispatch('click');
+    assert.ok(h.bodyEl.querySelector('.dialog--shortcuts').open);
+    await h.bodyEl.querySelector('.dialog--shortcuts .dialog__close').dispatch('click');
 
     // Toggle spoiler-free inside account dropdown clears revealed markers & syncs mobile switch
     const revealedEl = createMockElement('p');
@@ -412,6 +471,10 @@ function createHarness() {
     assert.equal(h.context.translateUiText('View Full Details', 'id-ID'), 'Lihat Detail Lengkap');
     assert.equal(h.context.translateUiText('Change filters', 'id-ID'), 'Ubah filter');
     assert.equal(h.context.translateUiText('Director', 'id-ID'), 'Sutradara');
+    assert.equal(h.context.translateUiText('Guess the Movie', 'id-ID'), 'Tebak Filmnya');
+    assert.equal(h.context.translateUiText('Round 3', 'id-ID'), 'Ronde 3');
+    assert.equal(h.context.translateUiText('Grid set to Compact', 'id-ID'), 'Kerapatan grid diatur ke Rapat');
+    assert.equal(h.context.translateUiText('Keyboard shortcuts', 'id-ID'), 'Pintasan keyboard');
     assert.equal(h.context.translateUiText('Interstellar', 'id-ID'), 'Interstellar');
     // EN remains untouched
     assert.equal(h.context.translateUiText('Watched 3 of 12 titles', 'en-US'), 'Watched 3 of 12 titles');

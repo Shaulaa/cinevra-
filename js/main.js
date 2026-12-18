@@ -162,16 +162,6 @@ function initSearchShortcut() {
   syncHasValue();
   input.addEventListener('input', syncHasValue);
 
-  const isEditableElement = (el) => {
-    if (!el || typeof el !== 'object') return false;
-    const tag = typeof el.tagName === 'string' ? el.tagName.toUpperCase() : '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
-    if (el.isContentEditable) return true;
-    if (typeof el.getAttribute === 'function' && el.getAttribute('contenteditable') === 'true') return true;
-    if (typeof el.closest === 'function' && el.closest('[contenteditable="true"]')) return true;
-    return false;
-  };
-
   document.addEventListener('keydown', (event) => {
     const isSlash = event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey;
     const isCmdK =
@@ -215,6 +205,16 @@ function initSearchShortcut() {
       input.select();
     }
   });
+}
+
+function isEditableElement(el) {
+  if (!el || typeof el !== 'object') return false;
+  const tag = typeof el.tagName === 'string' ? el.tagName.toUpperCase() : '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (el.isContentEditable) return true;
+  if (typeof el.getAttribute === 'function' && el.getAttribute('contenteditable') === 'true') return true;
+  if (typeof el.closest === 'function' && el.closest('[contenteditable="true"]')) return true;
+  return false;
 }
 
 const SUPPORTED_LANGUAGE_META = [
@@ -423,7 +423,157 @@ function buildPreferencesControls() {
   spoilerLabel.appendChild(spoilerSwitch);
   block.appendChild(spoilerLabel);
 
+  // Baris 4: Kerapatan Grid Poster (Comfortable / Compact)
+  const densitySection = document.createElement('div');
+  densitySection.className = 'navbar__prefs-section';
+  const densityLabel = document.createElement('span');
+  densityLabel.className = 'navbar__prefs-label';
+  densityLabel.textContent = 'Poster grid';
+
+  const densityGroup = document.createElement('div');
+  densityGroup.className = 'prefs-segmented prefs-segmented--two';
+  densityGroup.setAttribute('role', 'group');
+  densityGroup.setAttribute('aria-label', 'Poster grid');
+
+  const densities = [
+    { id: 'comfortable', label: 'Comfortable' },
+    { id: 'compact', label: 'Compact' },
+  ];
+  const currentDensity = typeof getPreferredGridDensity === 'function' ? getPreferredGridDensity() : 'comfortable';
+
+  densities.forEach(({ id, label }) => {
+    const btn = document.createElement('button');
+    const isActive = currentDensity === id;
+    btn.type = 'button';
+    btn.className = `prefs-segmented__btn${isActive ? ' is-active' : ''}`;
+    btn.textContent = label;
+    btn.setAttribute('data-density-choice', id);
+    btn.setAttribute('aria-pressed', String(isActive));
+
+    btn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (typeof setPreferredGridDensity === 'function') {
+        const saved = setPreferredGridDensity(id);
+        if (!saved) return;
+      }
+      if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+        document.querySelectorAll('[data-density-choice]').forEach((itemBtn) => {
+          const selected = itemBtn.getAttribute('data-density-choice') === id;
+          itemBtn.classList.toggle('is-active', selected);
+          itemBtn.setAttribute('aria-pressed', String(selected));
+        });
+      }
+      densityGroup.querySelectorAll('.prefs-segmented__btn').forEach((itemBtn) => {
+        const selected = itemBtn === btn;
+        itemBtn.classList.toggle('is-active', selected);
+        itemBtn.setAttribute('aria-pressed', String(selected));
+      });
+      if (typeof showToast === 'function') {
+        showToast(`Grid set to ${label}`);
+      }
+    });
+
+    densityGroup.appendChild(btn);
+  });
+
+  densitySection.appendChild(densityLabel);
+  densitySection.appendChild(densityGroup);
+  block.appendChild(densitySection);
+
+  // Baris 5: Tombol pintasan Keyboard Shortcuts (?)
+  const shortcutsBtn = document.createElement('button');
+  shortcutsBtn.type = 'button';
+  shortcutsBtn.className = 'navbar__prefs-shortcut-btn';
+  const shortcutsText = document.createElement('span');
+  shortcutsText.textContent = 'Keyboard shortcuts';
+  const shortcutsKbd = document.createElement('kbd');
+  shortcutsKbd.className = 'shortcuts-kbd';
+  shortcutsKbd.textContent = '?';
+  shortcutsBtn.append(shortcutsText, shortcutsKbd);
+  shortcutsBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (typeof closeMobileMenu === 'function') closeMobileMenu();
+    openShortcutsDialog();
+  });
+  block.appendChild(shortcutsBtn);
+
   return block;
+}
+
+const CINEVRA_SHORTCUTS = [
+  { keys: ['/', 'Ctrl + K'], desc: 'Focus search from anywhere' },
+  { keys: ['?'], desc: 'Show keyboard shortcuts' },
+  { keys: ['Esc'], desc: 'Close modal, menu, or search dropdown' },
+  { keys: ['←', '→'], desc: 'Browse gallery lightbox or tabs' },
+  { keys: ['1–4'], desc: 'Pick answer option in Guess the Movie' },
+];
+
+/**
+ * Dialog daftar shortcut keyboard (pintasan) dengan tombol tutup X.
+ */
+function openShortcutsDialog() {
+  if (typeof document === 'undefined' || typeof createDialog !== 'function') return;
+  if (document.querySelector('.dialog--shortcuts')) return;
+
+  const dialog = createDialog('dialog--small dialog--shortcuts');
+  const body = document.createElement('div');
+  body.className = 'dialog__body';
+  body.appendChild(buildDialogHeader('Keyboard shortcuts', 'Navigate Cinevra faster with your keyboard.'));
+
+  const list = document.createElement('ul');
+  list.className = 'shortcuts-list';
+  CINEVRA_SHORTCUTS.forEach((entry) => {
+    const row = document.createElement('li');
+    row.className = 'shortcuts-row';
+
+    const keysWrap = document.createElement('span');
+    keysWrap.className = 'shortcuts-row__keys';
+    entry.keys.forEach((keyLabel) => {
+      const kbd = document.createElement('kbd');
+      kbd.className = 'shortcuts-kbd';
+      kbd.textContent = keyLabel;
+      keysWrap.appendChild(kbd);
+    });
+
+    const desc = document.createElement('span');
+    desc.className = 'shortcuts-row__desc';
+    desc.textContent = entry.desc;
+
+    row.append(keysWrap, desc);
+    list.appendChild(row);
+  });
+  body.appendChild(list);
+
+  const footer = document.createElement('div');
+  footer.className = 'dialog__footer';
+  const doneBtn = document.createElement('button');
+  doneBtn.type = 'button';
+  doneBtn.className = 'btn btn--primary';
+  doneBtn.textContent = 'Done';
+  doneBtn.addEventListener('click', () => dialog.close());
+  footer.appendChild(doneBtn);
+  body.appendChild(footer);
+
+  dialog.appendChild(body);
+  dialog.appendChild(buildDialogCloseButton(dialog));
+  dialog.showModal();
+  if (typeof getPreferredLanguage === 'function' && getPreferredLanguage() === 'id-ID') {
+    translateSubtreeToId(dialog);
+  }
+}
+
+function initShortcutsModal() {
+  if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+  document.addEventListener('keydown', (event) => {
+    const isQuestion = event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey;
+    if (!isQuestion) return;
+    if (isEditableElement(event.target) || isEditableElement(document.activeElement)) return;
+    if (document.querySelector('dialog[open]')) return;
+
+    event.preventDefault();
+    if (typeof closeActiveCardMenu === 'function') closeActiveCardMenu();
+    openShortcutsDialog();
+  });
 }
 
 if (typeof window !== 'undefined') {
@@ -874,6 +1024,41 @@ const UI_TRANSLATIONS_ID = {
   'Searching...': 'Mencari...',
   'Actor / Crew': 'Aktor / Kru',
 
+  // Guess the Movie Mini-Game, Grid Density & Keyboard Shortcuts
+  'Guess the Movie': 'Tebak Filmnya',
+  'CINEMA MINI-GAME': 'MINI-GAME SINEMA',
+  'Identify the title from its blurred frame and progressive clues before your lives run out.': 'Tebak judulnya dari frame buram dan petunjuk bertahap sebelum nyawamu habis.',
+  'Or test your memory: Guess the Movie →': 'Atau uji ingatan film kamu: Tebak Filmnya →',
+  'Popular Titles': 'Judul Populer',
+  'My Watchlist': 'Watchlist Saya',
+  'Score': 'Skor',
+  'Streak': 'Streak',
+  'Lives': 'Nyawa',
+  'Best Score': 'Skor Terbaik',
+  'Best Streak': 'Streak Terbaik',
+  'Reveal Clue (-20 pts)': 'Buka Petunjuk (-20 poin)',
+  'Next round': 'Ronde berikutnya',
+  'See final score': 'Lihat skor akhir',
+  'Game Over': 'Permainan Selesai',
+  'Play again': 'Main lagi',
+  'Back to Home': 'Kembali ke Beranda',
+  'Year & Type': 'Tahun & Tipe',
+  'Rating & Genres': 'Rating & Genre',
+  'Synopsis': 'Sinopsis',
+  'Loading cinema quiz pool...': 'Memuat soal kuis sinema...',
+  'Save at least 4 titles to your Watchlist to play with your own collection.': 'Simpan minimal 4 judul ke Watchlist untuk bermain dengan koleksimu sendiri.',
+  'Need at least 4 titles in this pool to play.': 'Butuh minimal 4 judul di daftar ini untuk bermain.',
+  'Poster grid': 'Kerapatan poster',
+  'Comfortable': 'Lega',
+  'Compact': 'Rapat',
+  'Keyboard shortcuts': 'Pintasan keyboard',
+  'Navigate Cinevra faster with your keyboard.': 'Jelajahi Cinevra lebih cepat pakai keyboard.',
+  'Focus search from anywhere': 'Fokus ke pencarian dari mana saja',
+  'Show keyboard shortcuts': 'Tampilkan pintasan keyboard',
+  'Close modal, menu, or search dropdown': 'Tutup dialog, menu, atau pencarian',
+  'Browse gallery lightbox or tabs': 'Geser galeri foto atau tab',
+  'Pick answer option in Guess the Movie': 'Pilih jawaban di Tebak Filmnya',
+
   // Preferensi Tampilan, Tema, Spoiler-Free & Quick Preview
   'Account & Display': 'Akun & Tampilan',
   'Display & Language': 'Tampilan & Bahasa',
@@ -960,6 +1145,13 @@ const UI_DYNAMIC_TRANSLATIONS_ID = [
   [/^(\d+)-day streak$/i, 'Streak $1 hari'],
   [/^Showing entries on (.+)$/, 'Menampilkan entri pada $1'],
   [/^(\d+) of (\d+) entries$/i, '$1 dari $2 entri'],
+  [/^Round (\d+)$/i, 'Ronde $1'],
+  [/^(\d+) pts available$/i, '$1 poin tersedia'],
+  [/^Grid set to Comfortable$/, 'Kerapatan grid diatur ke Lega'],
+  [/^Grid set to Compact$/, 'Kerapatan grid diatur ke Rapat'],
+  [/^Spot on! "(.+)" \(\+(\d+) pts\)$/, 'Tepat sekali! "$1" (+$2 poin)'],
+  [/^Not quite — it was "(.+)" \((.+)\)$/, 'Kurang tepat — jawabannya "$1" ($2)'],
+  [/^Final score: (\d+) pts · Best score: (\d+) pts · Best streak: (\d+)$/, 'Skor akhir: $1 poin · Skor terbaik: $2 poin · Streak terbaik: $3'],
 ];
 
 function translateUiText(text, lang) {
@@ -2804,6 +2996,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initNavbarSearch();
   initMobileSearchToggle();
   initSearchShortcut();
+  initShortcutsModal();
   initNavbarPreferences();
   initSpoilerFreeReveal();
   initLanguageToggle();

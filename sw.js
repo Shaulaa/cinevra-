@@ -9,7 +9,7 @@
    - Supabase (*.supabase.co) & request non-GET: JANGAN pernah di-cache
    ========================================================= */
 
-const CACHE_VERSION = 'v10';
+const CACHE_VERSION = 'v11';
 const SHELL_CACHE = `cinevra-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `cinevra-runtime-${CACHE_VERSION}`;
 const IMAGE_CACHE = `cinevra-tmdb-img-${CACHE_VERSION}`;
@@ -23,10 +23,12 @@ const CORE_SHELL = [
   './index.html',
   './watchlist.html',
   './compare.html',
+  './guess.html',
   './diary.html',
   './my-space.html',
   './css/style.css',
   './css/compare.css',
+  './css/guess.css',
   './css/watchlist.css',
   './css/diary.css',
   './css/my-space.css',
@@ -43,6 +45,7 @@ const CORE_SHELL = [
   './js/diary.js',
   './js/my-space.js',
   './js/compare.js',
+  './js/guess.js',
   './js/api.js',
   './js/cloud-store.js',
   './js/pwa.js',
