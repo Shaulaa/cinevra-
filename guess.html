@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b0b0e">
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>Guess the Movie - Cinevra</title>
+  <meta name="description" content="Test your cinema knowledge on Cinevra: guess movies and TV shows from blurred frames, release years, genres, and synopsis clues.">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Cinevra">
+  <meta property="og:title" content="Guess the Movie - Cinevra">
+  <meta property="og:description" content="Test your cinema knowledge on Cinevra: guess movies and TV shows from blurred frames and progressive clues.">
+  <meta property="og:image" content="assets/images/image.png">
+
+  <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
+  <link rel="alternate icon" href="assets/images/favicon.ico">
+  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://image.tmdb.org">
+  <link rel="dns-prefetch" href="https://api.themoviedb.org">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/guess.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <noscript>
+    <div class="noscript-banner">
+      Cinevra needs JavaScript to run Guess the Movie. Enable JavaScript in your browser, then reload the page.
+    </div>
+  </noscript>
+
+  <!-- ================= NAVBAR ================= -->
+  <header class="navbar">
+    <a href="index.html" class="navbar__logo"><img src="assets/images/favicon.svg" alt="" class="navbar__logo-icon"><span class="navbar__logo-text">Cine<span>vra</span></span></a>
+
+    <nav class="navbar__links" id="navLinks" aria-label="Main navigation">
+      <a href="index.html" data-page="index.html">
+        <svg class="navbar__links-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9.5 12 3l9 6.5"></path><path d="M5 10v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V10"></path></svg>
+        <span>Home</span>
+      </a>
+      <a href="movies.html" data-page="movies.html">
+        <svg class="navbar__links-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M7 3v18M17 3v18M3 8h4M17 8h4M3 16h4M17 16h4"></path></svg>
+        <span>Movies</span>
+      </a>
+      <a href="tv-shows.html" data-page="tv-shows.html">
+        <svg class="navbar__links-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="2"></rect><path d="M8 21h8M12 18v3"></path></svg>
+        <span>TV Shows</span>
+      </a>
+      <a href="watchlist.html" data-page="watchlist.html">
+        <svg class="navbar__links-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 5c0-1.1.9-2 2-2h10a2 2 0 0 1 2 2v16l-7-4-7 4V5z"></path></svg>
+        <span>Lists</span>
+      </a>
+      <a href="my-space.html" data-page="my-space.html">
+        <svg class="navbar__links-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 20V10M12 20V4M19 20v-7"></path></svg>
+        <span>My Space</span>
+      </a>
+      <a href="community.html" data-page="community.html">
+        <svg class="navbar__links-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/></svg>
+        <span>Community</span>
+      </a>
+      <a href="account.html" class="navbar__account-mobile" data-page="account.html">
+        <svg class="navbar__links-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>
+        <span>My account</span>
+      </a>
+    </nav>
+
+    <form class="navbar__search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="7"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+      <input type="text" placeholder="Search movies, actors, genres..." aria-label="Search">
+      <button type="button" class="navbar__search-close" id="searchCloseBtn" aria-label="Close search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+      <div class="navbar__search-results" id="navSearchResults"></div>
+    </form>
+
+    <button class="navbar__surprise-btn" id="surpriseMeBtn" type="button" aria-label="Surprise Me, pick something to watch">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+        <circle cx="8.5" cy="8.5" r="1.4" fill="currentColor" stroke="none"></circle>
+        <circle cx="15.5" cy="8.5" r="1.4" fill="currentColor" stroke="none"></circle>
+        <circle cx="8.5" cy="15.5" r="1.4" fill="currentColor" stroke="none"></circle>
+        <circle cx="15.5" cy="15.5" r="1.4" fill="currentColor" stroke="none"></circle>
+        <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"></circle>
+      </svg>
+      <span class="navbar__surprise-btn-text">Surprise Me</span>
+    </button>
+
+    <div class="navbar__mobile-actions">
+      <button class="navbar__mobile-search-btn" id="mobileSearchBtn" type="button" aria-label="Search">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+      </button>
+
+      <button class="navbar__toggle" id="navToggle" aria-controls="navLinks" type="button" aria-label="Open menu" aria-expanded="false">
+        <span class="navbar__toggle-bar"></span>
+        <span class="navbar__toggle-bar"></span>
+        <span class="navbar__toggle-bar"></span>
+      </button>
+    </div>
+
+    <div class="navbar__account" id="accountSlot"></div>
+  </header>
+
+  <div class="navbar__backdrop" id="navBackdrop"></div>
+
+  <main id="main-content" class="container guess-page">
+    <header class="guess-head">
+      <div class="guess-head__copy">
+        <span class="guess-eyebrow">CINEMA MINI-GAME</span>
+        <h1>Guess the Movie</h1>
+        <p>Identify the title from its blurred frame and progressive clues before your lives run out.</p>
+      </div>
+      <div class="guess-modes" role="group" aria-label="Question pool">
+        <button class="guess-mode-btn is-active" id="guessModePopular" data-mode="popular" type="button" aria-pressed="true">Popular Titles</button>
+        <button class="guess-mode-btn" id="guessModeWatchlist" data-mode="watchlist" type="button" aria-pressed="false">My Watchlist</button>
+      </div>
+    </header>
+
+    <!-- HUD statistik permainan -->
+    <section class="guess-hud" aria-label="Game stats">
+      <div class="guess-hud__stat">
+        <span class="guess-hud__label">Score</span>
+        <span class="guess-hud__value" id="guessScore">0</span>
+      </div>
+      <div class="guess-hud__stat">
+        <span class="guess-hud__label">Streak</span>
+        <span class="guess-hud__value" id="guessStreak">0</span>
+      </div>
+      <div class="guess-hud__stat">
+        <span class="guess-hud__label">Lives</span>
+        <span class="guess-hud__lives" id="guessLives" aria-label="3 lives remaining"></span>
+      </div>
+      <div class="guess-hud__stat">
+        <span class="guess-hud__label">Best Score</span>
+        <span class="guess-hud__value guess-hud__value--gold" id="guessBestScore">0</span>
+      </div>
+      <div class="guess-hud__stat">
+        <span class="guess-hud__label">Best Streak</span>
+        <span class="guess-hud__value guess-hud__value--gold" id="guessBestStreak">0</span>
+      </div>
+    </section>
+
+    <p class="guess-status" id="guessStatus" role="status" hidden></p>
+
+    <!-- Area ronde permainan -->
+    <section class="guess-stage" id="guessStage" hidden>
+      <div class="guess-frame">
+        <img class="guess-frame__img" id="guessFrameImg" src="" alt="Blurred scene clue">
+        <span class="guess-frame__round" id="guessRoundBadge">Round 1</span>
+      </div>
+
+      <div class="guess-body">
+        <div class="guess-clues-head">
+          <button class="btn btn--outline" id="guessHintBtn" type="button">Reveal Clue (-20 pts)</button>
+          <span class="guess-clues-note" id="guessPointsInfo">100 pts available</span>
+        </div>
+
+        <ul class="guess-clues" id="guessCluesList" aria-live="polite"></ul>
+
+        <div class="guess-options" id="guessOptions" role="group" aria-label="Answer choices"></div>
+
+        <div class="guess-feedback" id="guessFeedback" hidden aria-live="polite">
+          <p class="guess-feedback__msg" id="guessFeedbackMsg"></p>
+          <div class="guess-feedback__actions">
+            <a class="btn btn--outline" id="guessDetailLink" href="index.html">View details</a>
+            <button class="btn btn--ghost" id="guessWatchlistBtn" type="button">Add to Watchlist</button>
+            <button class="btn btn--primary" id="guessNextBtn" type="button">Next round</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ringkasan Game Over -->
+    <section class="guess-gameover" id="guessGameOver" hidden aria-live="polite">
+      <h2 id="guessOverTitle">Game Over</h2>
+      <p id="guessOverSummary"></p>
+      <div class="guess-gameover__actions">
+        <button class="btn btn--primary" id="guessPlayAgainBtn" type="button">Play again</button>
+        <a class="btn btn--outline" href="index.html">Back to Home</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="site-footer__top">
+        <a class="site-footer__brand" href="index.html" aria-label="Cinevra home"><img src="assets/images/favicon.svg" alt="" width="28" height="28" loading="lazy"><span>Cine<span class="site-footer__accent">vra</span></span></a>
+        <nav class="site-footer__links" aria-label="Footer navigation">
+          <a href="privacy.html">Privacy Policy</a>
+          <a href="terms.html">Terms of Service</a>
+        </nav>
+      </div>
+      <div class="site-footer__bottom">
+        <span>Made by <span class="site-footer__creator">rafif shula syandana</span></span>
+        <a href="https://www.themoviedb.org/">Movie data by TMDB</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/vendor/supabase-2.118.0.js"></script>
+  <script src="js/cloud-store.js"></script>
+  <script src="js/dialog.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/surprise.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/guess.js"></script>
+  <script src="js/pwa.js"></script>
+</body>
+</html>

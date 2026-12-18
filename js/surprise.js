@@ -793,6 +793,12 @@ function openSurpriseDialog() {
   footer.appendChild(submitBtn);
   form.appendChild(footer);
 
+  const quizBanner = document.createElement('a');
+  quizBanner.className = 'surprise-quiz-link';
+  quizBanner.href = 'guess.html';
+  quizBanner.textContent = 'Or test your memory: Guess the Movie →';
+  form.appendChild(quizBanner);
+
   // ---------- tampilan 2, hasil ----------
   const resultView = document.createElement('div');
   resultView.className = 'dialog__body surprise-result';
