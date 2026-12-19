@@ -21,7 +21,9 @@ const server = http.createServer((req, res) => {
   try {
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const origin = `http://127.0.0.1:${server.address().port}`;
-    browser = await chromium.launch({ channel: 'chrome', headless: true });
+    const launchOpts = { headless: true };
+    if (process.env.PLAYWRIGHT_CHANNEL !== 'bundled') launchOpts.channel = process.env.PLAYWRIGHT_CHANNEL || 'chrome';
+    browser = await chromium.launch(launchOpts);
     const context = await browser.newContext({ acceptDownloads: true });
     const page = await context.newPage();
     const errors = [];

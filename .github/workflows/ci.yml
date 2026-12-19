@@ -39,3 +39,28 @@ jobs:
             echo "Running $file..."
             node "$file"
           done
+
+  browser-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright & Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+
+      - name: Run Playwright browser E2E suites
+        env:
+          PLAYWRIGHT_CHANNEL: bundled
+        run: |
+          for file in scripts/test-*-browser.js; do
+            echo "Running $file..."
+            node "$file"
+          done

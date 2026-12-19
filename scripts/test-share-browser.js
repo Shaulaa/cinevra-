@@ -29,7 +29,9 @@ const {chromium} = require('playwright');
  try {
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
-  browser = await chromium.launch({channel:'chrome',headless:true});
+  const launchOpts = { headless: true };
+  if (process.env.PLAYWRIGHT_CHANNEL !== 'bundled') launchOpts.channel = process.env.PLAYWRIGHT_CHANNEL || 'chrome';
+  browser = await chromium.launch(launchOpts);
   const context = await browser.newContext({acceptDownloads:true, viewport:{width:1440,height:1000}});
   await context.addInitScript(list=>{
     localStorage.setItem('cinevra_lists',JSON.stringify([list]));
